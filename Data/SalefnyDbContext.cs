@@ -96,6 +96,18 @@ namespace SalefnyMVC.Data
             foreach (var demoItem in demoItems) demoItem.CreatedAt = seedDate;
             builder.Entity<Item>().HasData(demoItems);
 
+            var localItemImages = new Dictionary<int, string>
+            {
+                [103] = "/images/projector-4K.png",
+                [104] = "/images/hiking-backpack.png",
+                [107] = "/images/esspresso-machine.png",
+                [110] = "/images/drone-dji-air3.png",
+                [111] = "/images/mountain-bike.png",
+                [112] = "/images/digital-thermometer.png",
+                [117] = "/images/electric-grill.png",
+                [118] = "/images/steam-cleaner.png"
+            };
+
             var demoImageUrls = new[]
             {
                 "1516035069371-29a1b244cc32", "1504280390367-361c6d9f38f4", "1517694712202-14dd9538aa97",
@@ -111,7 +123,9 @@ namespace SalefnyMVC.Data
                 Id = i.Id,
                 ItemId = i.Id,
                 AngleIndex = 1,
-                ImagePath = $"https://images.unsplash.com/photo-{demoImageUrls[i.Id - 101]}?auto=format&fit=crop&w=600&q=80"
+                ImagePath = localItemImages.TryGetValue(i.Id, out var localPath)
+                    ? localPath
+                    : $"https://images.unsplash.com/photo-{demoImageUrls[i.Id - 101]}?auto=format&fit=crop&w=600&q=80"
             }).ToArray());
 
             // Configure decimal precisions for Egyptian Pound (EGP) financial values

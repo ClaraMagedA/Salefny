@@ -1180,14 +1180,14 @@ namespace SalefnyMVC.Migrations
                         {
                             Id = 103,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/projector-4K.png",
                             ItemId = 103
                         },
                         new
                         {
                             Id = 104,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/hiking-backpack.png",
                             ItemId = 104
                         },
                         new
@@ -1208,7 +1208,7 @@ namespace SalefnyMVC.Migrations
                         {
                             Id = 107,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1572569511254-d8f925fe2cbb?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/esspresso-machine.png",
                             ItemId = 107
                         },
                         new
@@ -1229,21 +1229,21 @@ namespace SalefnyMVC.Migrations
                         {
                             Id = 110,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/drone-dji-air3.png",
                             ItemId = 110
                         },
                         new
                         {
                             Id = 111,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/mountain-bike.png",
                             ItemId = 111
                         },
                         new
                         {
                             Id = 112,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/digital-thermometer.png",
                             ItemId = 112
                         },
                         new
@@ -1278,14 +1278,14 @@ namespace SalefnyMVC.Migrations
                         {
                             Id = 117,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/electric-grill.png",
                             ItemId = 117
                         },
                         new
                         {
                             Id = 118,
                             AngleIndex = 1,
-                            ImagePath = "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80",
+                            ImagePath = "/images/steam-cleaner.png",
                             ItemId = 118
                         },
                         new

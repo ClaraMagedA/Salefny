@@ -31,10 +31,12 @@
         "https://images.unsplash.com/photo-1452780212940-6f5c0d14d848?auto=format&fit=crop&w=500&q=80",
         "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=500&q=80"
     };
+    var baseImage = uploaded.FirstOrDefault()?.ImagePath ?? mainImage;
     var angles = Enumerable.Range(0, 6).Select(i => new
     {
+        Index = i,
         Label = angleNames[i],
-        Image = uploaded.Count > i ? uploaded[i].ImagePath : fallbackImages[i]
+        Image = uploaded.Count > i ? uploaded[i].ImagePath : baseImage
     }).ToList();
 
     var availabilityStatus = ViewBag.AvailabilityStatus as string ?? "متاح";
@@ -110,25 +112,49 @@
         }
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h5 class="fw-bold mb-0"><i class="fa-solid fa-cube text-success ms-2"></i> الفحص الفني سداسي الزوايا</h5>
-        <span class="badge bg-success"><i class="fa-solid fa-shield-check ms-1"></i> موثّق من المالك</span>
-    </div>
-    <p class="text-muted small mb-4">
-        صور حقيقية التقطها المالك من ست زوايا قبل النشر. راجعها جيداً قبل اختيار نافذة الحجز — أي ضرر غير موثّق في هذه الصور لا يُحتسب عليك عند الإرجاع.
-    </p>
+    <style>
+    .angle-card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .angle-card:hover {
+        transform: translateY(-3px);
+    }
+    .angle-img {
+        width: 100%;
+        height: 150px;
+        object-fit: cover;
+        transition: transform 0.25s ease, filter 0.25s ease;
+    }
+    /* زوايا عرض مختلفة لكل خانة من الستة */
+    .angle-0 { object-position: center center; }
+    .angle-1 { transform: scale(1.08); object-position: center top; filter: brightness(0.96) contrast(1.04); }
+    .angle-2 { transform: scaleX(-1) scale(1.06); object-position: left center; }
+    .angle-3 { transform: scale(1.06); object-position: right center; filter: contrast(1.05); }
+    .angle-4 { transform: scale(1.1); object-position: center 20%; filter: brightness(1.03); }
+    .angle-5 { transform: scale(1.08); object-position: center bottom; filter: brightness(0.94) saturate(0.95); }
+</style>
 
-    <div class="row g-3">
-        @foreach (var angle in angles)
-        {
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="border rounded-3 overflow-hidden h-100 shadow-sm">
-                    <img src="@angle.Image" class="w-100" style="height:140px;object-fit:cover" alt="@angle.Label">
-                    <div class="p-2 small fw-bold text-center bg-light border-top">@angle.Label</div>
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="fw-bold mb-0"><i class="fa-solid fa-cube text-success ms-2"></i> الفحص الفني سداسي الزوايا</h5>
+    <span class="badge bg-success"><i class="fa-solid fa-shield-check ms-1"></i> موثّق من المالك</span>
+</div>
+<p class="text-muted small mb-4">
+    صور حقيقية التقطها المالك من ست زوايا قبل النشر. راجعها جيداً قبل اختيار نافذة الحجز — أي ضرر غير موثّق في هذه الصور لا يُحتسب عليك عند الإرجاع.
+</p>
+
+<div class="row g-3">
+    @foreach (var angle in angles)
+    {
+        <div class="col-6 col-md-4 col-lg-2">
+            <div class="border rounded-3 overflow-hidden h-100 shadow-sm angle-card bg-white">
+                <div class="overflow-hidden">
+                    <img src="@angle.Image" class="angle-img angle-@angle.Index" alt="@angle.Label">
                 </div>
+                <div class="p-2 small fw-bold text-center bg-light border-top">@angle.Label</div>
             </div>
-        }
-    </div>
+        </div>
+    }
+</div>
 
     <hr class="my-4">
 
