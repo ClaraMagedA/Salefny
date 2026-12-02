@@ -222,3 +222,56 @@ body {
     [data-bs-theme="dark"] .policy-rule h6 {
         color: #f1f5f9;
     }
+/* Custom validation message styling */
+.modern-input {
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+    .modern-input.is-invalid-custom {
+        border-color: #dc3545 !important;
+        background-color: #fff8f8;
+        box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.12);
+    }
+
+.custom-feedback {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #b42318;
+    background-color: #fef3f2;
+    border: 1px solid #fecdca;
+    animation: fadeSlideIn 0.2s ease-out;
+}
+
+    .custom-feedback.show {
+        display: flex;
+    }
+
+[data-bs-theme="dark"] .modern-input.is-invalid-custom {
+    background-color: #2a1215;
+    border-color: #f87171 !important;
+    box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18);
+}
+
+[data-bs-theme="dark"] .custom-feedback {
+    background-color: #3b1216;
+    border-color: #7f1d1d;
+    color: #fecaca;
+}
+
+@keyframes fadeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

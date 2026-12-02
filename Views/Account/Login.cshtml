@@ -6,21 +6,38 @@
     <div class="col-md-5">
         <div class="bg-white p-4 rounded-4 shadow-sm">
             <h3 class="fw-bold text-center mb-4"><span class="text-success">سَلِّفني</span> — تسجيل الدخول</h3>
-            <form method="post">
+            <form method="post" id="loginForm" novalidate>
                 <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
                 <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
                 <div class="mb-3">
                     <label class="form-label small fw-bold">البريد الإلكتروني</label>
-                    <input type="email" name="Email" class="form-control" placeholder="name@example.com" required>
+                    <input type="email"
+                           name="Email"
+                           class="form-control modern-input"
+                           placeholder="name@example.com"
+                           required
+                           data-empty-msg="من فضلك أدخل البريد الإلكتروني"
+                           data-invalid-msg="صيغة البريد الإلكتروني غير صحيحة (مثال: name@example.com)" />
+                    <div class="custom-feedback" aria-live="polite"></div>
                 </div>
+
                 <div class="mb-2">
                     <label class="form-label small fw-bold">كلمة المرور</label>
-                    <input type="password" name="Password" class="form-control" required>
+                    <input type="password"
+                           name="Password"
+                           class="form-control modern-input"
+                           required
+                           data-empty-msg="من فضلك أدخل كلمة المرور" />
+                    <div class="custom-feedback" aria-live="polite"></div>
                 </div>
+
                 <div class="text-start mb-4">
                     <a asp-action="ForgotPassword" class="small text-success text-decoration-none">نسيت كلمة المرور؟</a>
                 </div>
+
                 <button type="submit" class="btn btn-emerald w-100 py-2 mb-3">دخول</button>
+
                 <div class="text-center small">
                     <span>ليس لديك حساب؟ </span><a asp-action="Register" class="text-success fw-bold">إنشاء حساب جديد</a>
                 </div>
@@ -28,3 +45,80 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const form = document.getElementById("loginForm");
+            if (!form) return;
+
+            const inputs = form.querySelectorAll("input[required], input[type='email']");
+
+            function showError(input, message) {
+                const container = input.parentElement;
+                const feedback = container.querySelector(".custom-feedback");
+                input.classList.add("is-invalid-custom");
+                if (feedback) {
+                    feedback.innerHTML = `<span>⚠</span><span>${message}</span>`;
+                    feedback.classList.add("show");
+                }
+            }
+
+            function clearError(input) {
+                const container = input.parentElement;
+                const feedback = container.querySelector(".custom-feedback");
+                input.classList.remove("is-invalid-custom");
+                if (feedback) {
+                    feedback.textContent = "";
+                    feedback.classList.remove("show");
+                }
+            }
+
+            function validateInput(input) {
+                const value = input.value.trim();
+                const emptyMsg = input.dataset.emptyMsg || "من فضلك املأ هذا الحقل";
+                const invalidMsg = input.dataset.invalidMsg || "من فضلك أدخل قيمة صحيحة";
+
+                if (!value) {
+                    showError(input, emptyMsg);
+                    return false;
+                }
+
+                if (input.type === "email") {
+                    const emailPattern = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+                    if (!emailPattern.test(value)) {
+                        showError(input, invalidMsg);
+                        return false;
+                    }
+                }
+
+                clearError(input);
+                return true;
+            }
+
+            inputs.forEach((input) => {
+                input.addEventListener("input", () => {
+                    if (input.classList.contains("is-invalid-custom")) {
+                        validateInput(input);
+                    }
+                });
+            });
+
+            form.addEventListener("submit", (e) => {
+                let firstInvalid = null;
+
+                inputs.forEach((input) => {
+                    const valid = validateInput(input);
+                    if (!valid && !firstInvalid) {
+                        firstInvalid = input;
+                    }
+                });
+
+                if (firstInvalid) {
+                    e.preventDefault();
+                    firstInvalid.focus();
+                }
+            });
+        });
+    </script>
+}
