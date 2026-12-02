@@ -1,7 +1,11 @@
+@using System.Globalization
 @model IEnumerable<Review>
 @{
-    var reviews = Model?.ToList() ?? new List<Review>();
-    var average = reviews.Count == 0 ? 0m : Math.Round((decimal)reviews.Average(r => r.Rating), 2);
+    // نعرض بس التقييمات اللي فيها تقييم للغرض (المستأجر هو اللي بيقيّم الغرض)
+    var reviews = Model?.Where(r => r.ItemRating.HasValue).ToList() ?? new List<Review>();
+    var average = reviews.Count == 0
+        ? 0m
+        : Math.Round((decimal)reviews.Average(r => r.ItemRating!.Value), 2);
 }
 
 <div class="border rounded-4 p-4 mt-4">
@@ -34,7 +38,7 @@
                         <span dir="ltr" class="small">
                             @for (var s = 1; s <= 5; s++)
                             {
-                                <i class="fa-solid fa-star @(s <= review.Rating ? "text-warning" : "text-secondary")"></i>
+                                <i class="fa-solid fa-star @(s <= review.ItemRating!.Value ? "text-warning" : "text-secondary")"></i>
                             }
                         </span>
                     </div>
@@ -42,7 +46,7 @@
                     {
                         <p class="text-muted small mb-1 mt-2">@review.Comment</p>
                     }
-                    <span class="text-muted small">@review.CreatedAt.ToString("d MMM yyyy")</span>
+                    <span class="text-muted small">@review.CreatedAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span>
                 </div>
             }
         </div>

@@ -192,9 +192,11 @@ namespace Salefny.Controllers
                                 : "متاح فوراً";
 
             ViewBag.ItemReviews = await _context.Reviews
-                .Where(r => r.ItemId == id)
-                .Include(r => r.Reviewer)
-                .ToListAsync();
+            .AsNoTracking()
+            .Where(r => r.ItemId == id && r.ItemRating != null)
+            .Include(r => r.Reviewer)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
 
             // Every showcase card is backed by a database row; the null case only
             // keeps a stale link from crashing the page.
