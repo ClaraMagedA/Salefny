@@ -172,7 +172,35 @@
             function pad(value) {
                 return String(value).padStart(2, '0');
             }
+            async function preprocessImage(source) {
+    const bitmap = await createImageBitmap(source);
+    const scale = Math.min(2.5, 2200 / Math.max(bitmap.width, bitmap.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bitmap.width * scale);
+    c.height = Math.round(bitmap.height * scale);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, c.width, c.height);
 
+    const img = ctx.getImageData(0, 0, c.width, c.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+        let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        g = (g - 128) * 1.35 + 128;           // زيادة التباين
+        g = Math.max(0, Math.min(255, g));
+        d[i] = d[i + 1] = d[i + 2] = g;
+    }
+    ctx.putImageData(img, 0, 0);
+    return await new Promise(r => c.toBlob(r, 'image/png'));
+}
+
+function findNationalId(text) {
+    const digitsLike = normalizeDigits(text)
+        .replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
+    // نجمع الأرقام حتى لو فيها مسافات بين الخانات
+    const compact = digitsLike.replace(/[\s\-]/g, '');
+    const m = compact.match(/[23]\d{13}/);   // الرقم القومي بيبدأ بـ 2 أو 3
+    return m ? m[0] : '';
+}
             function parseExpiry(text) {
                 const normalized = normalizeDigits(text);
                 let match = normalized.match(/(\d{1,2})[\/\-.]\s*(\d{1,2})[\/\-.]\s*(\d{4})/);
@@ -300,16 +328,27 @@
                 }
 
                 try {
-                    const worker = await Tesseract.createWorker('ara+eng');
-                    const result = await worker.recognize(image);
-                    await worker.terminate();
+                    const processed = await preprocessImage(image);
 
-                    const text = (result && result.data && result.data.text) || '';
-                    const normalized = normalizeDigits(text);
-                    const idMatch = normalized.match(/\d{14}/);
-                    numberInput.value = idMatch ? idMatch[0] : '';
-                    expiryInput.value = parseExpiry(text);
-                    nameInput.value = guessName(text);
+                    // تمريرة 1: أرقام فقط (للرقم القومي وتاريخ الانتهاء)
+                    const numWorker = await Tesseract.createWorker('eng');
+                    await numWorker.setParameters({
+                        tessedit_char_whitelist: '0123456789/-. ',
+                        tessedit_pageseg_mode: '6'
+                    });
+                    const numResult = await numWorker.recognize(processed);
+                    await numWorker.terminate();
+                    const numText = (numResult && numResult.data && numResult.data.text) || '';
+
+                    // تمريرة 2: عربي (للاسم)
+                    const araWorker = await Tesseract.createWorker('ara');
+                    const araResult = await araWorker.recognize(processed);
+                    await araWorker.terminate();
+                    const araText = (araResult && araResult.data && araResult.data.text) || '';
+
+                    numberInput.value = findNationalId(numText) || findNationalId(araText);
+                    expiryInput.value = parseExpiry(numText) || parseExpiry(araText);
+                    nameInput.value = guessName(araText);
 
                     updateSubmitState();
 

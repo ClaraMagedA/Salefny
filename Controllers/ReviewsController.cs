@@ -66,12 +66,13 @@ namespace SalefnyMVC.Controllers
             ViewBag.BookingId = bookingId;
             ViewBag.ItemTitle = booking.Item.Title;
             ViewBag.RevieweeName = string.IsNullOrWhiteSpace(revieweeName) ? "الطرف الآخر" : revieweeName;
+            ViewBag.CanRateItem = userId == booking.RenterId;
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(int bookingId, int rating, string? comment)
+        public async Task<IActionResult> Create(int bookingId, int rating, int? itemRating, string? comment)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId)) return Challenge();
@@ -101,7 +102,8 @@ namespace SalefnyMVC.Controllers
 
             if (rating < 1 || rating > 5)
                 ModelState.AddModelError(nameof(rating), "يرجى اختيار تقييم من 1 إلى 5 نجوم.");
-
+            if (itemRating.HasValue && (itemRating < 1 || itemRating > 5))
+                ModelState.AddModelError(nameof(itemRating), "تقييم الغرض يجب أن يكون من 1 إلى 5 نجوم.");
             if (comment?.Length > 1000)
                 ModelState.AddModelError(nameof(comment), "التعليق يجب ألا يتجاوز 1000 حرف.");
 
@@ -114,6 +116,7 @@ namespace SalefnyMVC.Controllers
                 ViewBag.BookingId = bookingId;
                 ViewBag.ItemTitle = booking.Item.Title;
                 ViewBag.RevieweeName = string.IsNullOrWhiteSpace(nameForInvalidInput) ? "الطرف الآخر" : nameForInvalidInput;
+                ViewBag.CanRateItem = userId == booking.RenterId;
                 return View();
             }
 
@@ -126,6 +129,8 @@ namespace SalefnyMVC.Controllers
                 ReviewerId = userId,
                 RevieweeId = revieweeId,
                 Rating = rating,
+                // المستأجر بس هو اللي بيقيّم الغرض
+                ItemRating = userId == booking.RenterId ? itemRating : null,
                 Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(),
                 CreatedAt = DateTime.UtcNow
             };

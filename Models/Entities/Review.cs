@@ -10,6 +10,9 @@ namespace SalefnyMVC.Models.Entities
 
         [Range(1, 5)]
         public int Rating { get; set; }
+        // تقييم الغرض نفسه (اختياري، المستأجر بس هو اللي بيقيّم الغرض)
+        [Range(1, 5)]
+        public int? ItemRating { get; set; }
 
         [MaxLength(1000)]
         public string? Comment { get; set; }

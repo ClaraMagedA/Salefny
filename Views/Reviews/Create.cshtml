@@ -3,6 +3,7 @@
     var bookingId = ViewBag.BookingId;
     var itemTitle = ViewBag.ItemTitle as string ?? "";
     var revieweeName = ViewBag.RevieweeName as string ?? "الطرف الآخر";
+    var canRateItem = ViewBag.CanRateItem as bool? ?? false;
 }
 
 <div class="row justify-content-center">
@@ -19,8 +20,8 @@
                 <div asp-validation-summary="All" class="text-danger small mb-3"></div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold d-block text-center">اختر التقييم من 1 إلى 5 نجوم</label>
-                    <div class="d-flex justify-content-center gap-2 mt-3" dir="ltr">
+                    <label class="form-label small fw-bold d-block text-center">تقييم @revieweeName (من 1 إلى 5 نجوم)</label>
+                    <div class="d-flex justify-content-center gap-2 mt-3 star-group" data-group="rating" dir="ltr">
                         @for (var value = 1; value <= 5; value++)
                         {
                             var starId = "star" + value;
@@ -34,10 +35,29 @@
                     </div>
                 </div>
 
+                @if (canRateItem)
+                {
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold d-block text-center">تقييم الغرض: @itemTitle (اختياري)</label>
+                        <div class="d-flex justify-content-center gap-2 mt-3 star-group" data-group="itemRating" dir="ltr">
+                            @for (var value = 1; value <= 5; value++)
+                            {
+                                var itemStarId = "itemStar" + value;
+                                <div>
+                                    <input type="radio" id="@itemStarId" name="itemRating" value="@value" class="btn-check">
+                                    <label for="@itemStarId" class="star-label p-1" title="@value من 5">
+                                        <i class="fa-regular fa-star fa-2x text-secondary"></i>
+                                    </label>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
                 <div class="mb-4">
                     <label for="comment" class="form-label small fw-bold">تعليق (اختياري)</label>
                     <textarea id="comment" name="comment" class="form-control" rows="4" maxlength="1000"
-                              placeholder="اكتب تفاصيل تعاملك مع الطرف الآخر..."></textarea>
+                              placeholder="اكتب تفاصيل تعاملك..."></textarea>
                 </div>
 
                 <div class="d-flex gap-2">
@@ -53,17 +73,19 @@
 
 @section Scripts {
     <script>
-        document.querySelectorAll('input[name="rating"]').forEach(function (input) {
-            input.addEventListener('change', function () {
-                var selected = parseInt(this.value, 10);
-                document.querySelectorAll('.star-label').forEach(function (label) {
-                    var value = parseInt(label.getAttribute('for').replace('star', ''), 10);
-                    var icon = label.querySelector('i');
-                    var active = value <= selected;
-                    icon.classList.toggle('fa-solid', active);
-                    icon.classList.toggle('fa-regular', !active);
-                    icon.classList.toggle('text-warning', active);
-                    icon.classList.toggle('text-secondary', !active);
+        document.querySelectorAll('.star-group').forEach(function (group) {
+            var inputs = group.querySelectorAll('input[type="radio"]');
+            inputs.forEach(function (input) {
+                input.addEventListener('change', function () {
+                    var selected = parseInt(this.value, 10);
+                    group.querySelectorAll('.star-label').forEach(function (label, index) {
+                        var active = (index + 1) <= selected;
+                        var icon = label.querySelector('i');
+                        icon.classList.toggle('fa-solid', active);
+                        icon.classList.toggle('fa-regular', !active);
+                        icon.classList.toggle('text-warning', active);
+                        icon.classList.toggle('text-secondary', !active);
+                    });
                 });
             });
         });

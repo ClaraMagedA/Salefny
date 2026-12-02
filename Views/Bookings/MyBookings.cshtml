@@ -158,7 +158,13 @@
                                     <a asp-action="Details" asp-route-id="@booking.Id" class="btn btn-outline-secondary btn-sm">
                                         <i class="fa-solid fa-circle-info ms-1"></i> التفاصيل
                                     </a>
-
+                                    @if (booking.Status == BookingStatus.Completed)
+                                    {
+                                        <a asp-controller="Reviews" asp-action="Create" asp-route-bookingId="@booking.Id"
+                                           class="btn btn-outline-warning btn-sm">
+                                            <i class="fa-solid fa-star ms-1"></i> قيّم
+                                        </a>
+                                    }
                                     @if (BusinessRules.CanCancel(booking, DateTime.Now))
                                     {
                                         <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-flex gap-1 align-items-center">
