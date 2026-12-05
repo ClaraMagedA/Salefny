@@ -577,6 +577,21 @@ namespace SalefnyMVC.Controllers
             {
                 ModelState.AddModelError(nameof(model.AngleImages), "حجم كل صورة يجب ألا يتجاوز 5 ميجابايت.");
             }
+            else
+            {
+                // Six angles must be six actual views, not one photo uploaded six times.
+                var hashes = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var image in model.AngleImages!)
+                {
+                    await using var stream = image.OpenReadStream();
+                    var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+                    if (!hashes.Add(hash))
+                    {
+                        ModelState.AddModelError(nameof(model.AngleImages), "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
+                        break;
+                    }
+                }
+            }
 
             if (!ModelState.IsValid)
                 return View(model);

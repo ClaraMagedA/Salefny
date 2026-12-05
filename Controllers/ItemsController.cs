@@ -9,6 +9,7 @@ using SalefnyMVC.Models.Enums;
 using SalefnyMVC.Services;
 using SalefnyMVC.ViewModels;
 using System.Security.Claims;
+using System.Security.Cryptography;
 
 namespace Salefny.Controllers
 {
@@ -244,9 +245,21 @@ namespace Salefny.Controllers
             foreach (var key in new[] { "OwnerId", "Owner", "Category", "ItemImages", "AvailabilityBlocks", "Bookings", "Reviews" })
                 ModelState.Remove(key);
 
-            if (angleImages == null || angleImages.Count < 6 || angleImages.Any(f => f == null || f.Length == 0))
+            if (angleImages == null || angleImages.Count != 6 || angleImages.Any(f => f == null || f.Length == 0))
             {
                 ModelState.AddModelError("", "يرجى رفع 6 صور للفحص سداسي الزوايا قبل النشر.");
+            }
+            else if (angleImages.Any(f => Path.GetExtension(f.FileName).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp")))
+            {
+                ModelState.AddModelError("", "صور الفحص يجب أن تكون بصيغة JPG أو PNG أو WebP.");
+            }
+            else if (angleImages.Any(f => f.Length > 5 * 1024 * 1024))
+            {
+                ModelState.AddModelError("", "حجم كل صورة يجب ألا يتجاوز 5 ميجابايت.");
+            }
+            else if (await HasDuplicateImagesAsync(angleImages))
+            {
+                ModelState.AddModelError("", "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
             }
 
             if (!await _context.Categories.AnyAsync(c => c.Id == item.CategoryId))
@@ -380,6 +393,60 @@ namespace Salefny.Controllers
                     if (angleImages[i] != null && angleImages[i].Length > 0)
                         uploads[i] = angleImages[i];
                 }
+            }
+
+            var uploadValidationFailed = false;
+            var uploadHashes = new Dictionary<int, string>();
+            for (var i = 0; i < uploads.Length; i++)
+            {
+                var file = uploads[i];
+                if (file == null) continue;
+
+                if (Path.GetExtension(file.FileName).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+                {
+                    ModelState.AddModelError("", "الصور يجب أن تكون بصيغة JPG أو PNG أو WebP.");
+                    uploadValidationFailed = true;
+                    break;
+                }
+
+                if (file.Length > 5 * 1024 * 1024)
+                {
+                    ModelState.AddModelError("", "حجم كل صورة يجب ألا يتجاوز 5 ميجابايت.");
+                    uploadValidationFailed = true;
+                    break;
+                }
+
+                var hash = await ComputeFileHashAsync(file);
+                if (uploadHashes.ContainsValue(hash))
+                {
+                    ModelState.AddModelError("", "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
+                    uploadValidationFailed = true;
+                    break;
+                }
+
+                uploadHashes[i + 1] = hash;
+            }
+
+            // Also reject a new photo that duplicates a different angle's existing photo.
+            if (!uploadValidationFailed)
+            {
+                foreach (var existing in existingImages)
+                {
+                    if (uploadHashes.ContainsKey(existing.AngleIndex)) continue;
+                    var existingHash = await ComputeStoredImageHashAsync(existing.ImagePath);
+                    if (existingHash != null && uploadHashes.ContainsValue(existingHash))
+                    {
+                        ModelState.AddModelError("", "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
+                        uploadValidationFailed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (uploadValidationFailed)
+            {
+                await PopulateEditViewDataAsync(id);
+                return View(item);
             }
 
             var savedFiles = new List<(int Angle, string RelativePath)>();
@@ -651,6 +718,38 @@ namespace Salefny.Controllers
 
             TempData["Success"] = "تم حذف الغرض نهائياً.";
             return RedirectToAction("MyListings", "Account");
+        }
+
+        private static async Task<bool> HasDuplicateImagesAsync(IEnumerable<IFormFile> images)
+        {
+            var hashes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var image in images)
+            {
+                var hash = await ComputeFileHashAsync(image);
+                if (!hashes.Add(hash)) return true;
+            }
+            return false;
+        }
+
+        private static async Task<string> ComputeFileHashAsync(IFormFile file)
+        {
+            await using var stream = file.OpenReadStream();
+            return Convert.ToHexString(await SHA256.HashDataAsync(stream));
+        }
+
+        private async Task<string?> ComputeStoredImageHashAsync(string? imagePath)
+        {
+            if (string.IsNullOrWhiteSpace(imagePath) || !imagePath.StartsWith("/uploads/items/"))
+                return null;
+
+            var fullPath = Path.Combine(
+                _environment.WebRootPath,
+                imagePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+
+            if (!System.IO.File.Exists(fullPath)) return null;
+
+            await using var stream = System.IO.File.OpenRead(fullPath);
+            return Convert.ToHexString(await SHA256.HashDataAsync(stream));
         }
     }
 }
