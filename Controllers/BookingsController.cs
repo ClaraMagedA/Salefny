@@ -273,7 +273,14 @@ namespace Salefny.Controllers
             booking.Status = BookingStatus.Approved;
             booking.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
-            await _escrow.HoldAsync(booking.Id, userId);
+
+            // Cash on delivery has not been paid yet, so nothing can be held in escrow at
+            // this point. The deposit is collected when the item is handed over.
+            var isCashPayment = string.Equals(booking.PaymentMethod, "CashOnDelivery", StringComparison.OrdinalIgnoreCase);
+            if (isCashPayment)
+                await _escrow.MarkPendingCashAsync(booking.Id, userId);
+            else
+                await _escrow.HoldAsync(booking.Id, userId);
 
             // A confirmed window takes priority: all other pending requests that
             // overlap it are rejected automatically and their renters are told why.
@@ -297,9 +304,10 @@ namespace Salefny.Controllers
                     "booking", "/Bookings/MyBookings");
             }
 
+            var depositLine = isCashPayment ? "التأمين مستحق نقداً عند التسليم" : "حُجز التأمين";
             TempData["Success"] = rejected.Count > 0
-                ? $"تم قبول الطلب وحجز التأمين، ورُفض {rejected.Count} طلب متعارض تلقائياً."
-                : "تم قبول الطلب. يمكن الآن تسليم الغرض وتوثيق حالة الاستلام.";
+                ? $"تم قبول الطلب و{depositLine}، ورُفض {rejected.Count} طلب متعارض تلقائياً."
+                : $"تم قبول الطلب و{depositLine}. يمكن الآن تسليم الغرض وتوثيق حالة الاستلام.";
             return RedirectToAction("OwnerRequests");
         }
 
@@ -364,6 +372,9 @@ namespace Salefny.Controllers
 
             if (booking.DepositStatus == DepositStatus.Held)
                 await _escrow.ReleaseAsync(booking.Id, userId, "إلغاء الحجز قبل التسليم");
+            else if (booking.DepositStatus == DepositStatus.PendingCollection)
+                // Cash was never collected, so there is nothing to release.
+                booking.DepositStatus = DepositStatus.NotHeld;
 
             await _context.SaveChangesAsync();
 
@@ -425,7 +436,17 @@ namespace Salefny.Controllers
                 booking.Status = BookingStatus.Active;
 
             await _context.SaveChangesAsync();
-            TempData["Success"] = "تم تسجيل استلام الغرض. صوّر الـ 6 زوايا قبل إعادته للمالك.";
+
+            // Cash bookings hand the deposit over in person, so this is the moment it is
+            // actually collected.
+            var cashDepositCollected = string.Equals(booking.PaymentMethod, "CashOnDelivery", StringComparison.OrdinalIgnoreCase)
+                && booking.DepositStatus == DepositStatus.PendingCollection;
+            if (cashDepositCollected)
+                await _escrow.HoldAsync(booking.Id, userId);
+
+            TempData["Success"] = cashDepositCollected
+                ? "تم تسجيل استلام الغرض وتحصيل التأمين نقداً. صوّر الـ 6 زوايا قبل إعادته للمالك."
+                : "تم تسجيل استلام الغرض. صوّر الـ 6 زوايا قبل إعادته للمالك.";
             return RedirectToAction("MyBookings");
         }
 
