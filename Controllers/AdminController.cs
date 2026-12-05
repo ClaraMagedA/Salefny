@@ -70,10 +70,8 @@ namespace Salefny.Controllers
                 BookingsByStatus = bookings.GroupBy(b => b.Status).ToDictionary(g => g.Key, g => g.Count()),
                 ThisMonthBookings = bookings.Count(b => b.StartDate >= monthStart && b.StartDate < monthEnd),
                 RevenueEstimate = bookings
-                    .Where(b => b.Status == BookingStatus.Approved
-                             || b.Status == BookingStatus.Active
-                             || b.Status == BookingStatus.Completed)
-                    .Sum(b => b.TotalRentalAmount),
+                .Where(b => b.Status == BookingStatus.Completed)
+                .Sum(b => BusinessRules.ServiceFee(b.TotalRentalAmount)),
                 EscrowHeld = bookings.Where(b => b.DepositStatus == DepositStatus.Held).Sum(b => b.EscrowDepositAmount),
                 EscrowFrozen = bookings.Where(b => b.DepositStatus == DepositStatus.Frozen).Sum(b => b.EscrowDepositAmount),
                 EscrowPendingCash = bookings.Where(b => b.DepositStatus == DepositStatus.PendingCollection).Sum(b => b.EscrowDepositAmount)
@@ -204,8 +202,13 @@ namespace Salefny.Controllers
                 booking.Status = BookingStatus.Cancelled;
                 booking.CancellationReason = "أُلغي الحجز تلقائياً لإيقاف حساب أحد أطرافه من قِبل الإدارة.";
                 booking.UpdatedAt = DateTime.UtcNow;
+                if (booking.DepositStatus == DepositStatus.PendingCollection)
+                    booking.DepositStatus = DepositStatus.NotHeld;
+
             }
             await _context.SaveChangesAsync();
+            foreach (var booking in openBookings.Where(b => b.DepositStatus == DepositStatus.Held))
+                await _escrow.ReleaseAsync(booking.Id, CurrentAdminId, "إلغاء الحجز بسبب إيقاف حساب أحد الأطراف");
 
             await _notifications.NotifyAsync(
                 user.Id,
@@ -600,7 +603,14 @@ namespace Salefny.Controllers
             }
 
             var booking = dispute.Booking;
-            var deduction = refundFull
+            if (booking.EscrowDepositAmount > 0
+                && booking.DepositStatus is not (DepositStatus.Held or DepositStatus.Frozen))
+            {
+                TempData["AdminError"] = "لا يمكن تسوية النزاع: التأمين ليس محجوزاً أو مجمداً (ربما سبق إرجاعه).";
+                return RedirectToAction(nameof(Disputes));
+            }
+
+                var deduction = refundFull
                 ? 0
                 : Math.Min(Math.Max(deductedAmount, 0), booking.EscrowDepositAmount);
 
@@ -681,13 +691,12 @@ namespace Salefny.Controllers
             var model = await BuildEscrowModelAsync(bookingId, type);
             var csv = new StringBuilder();
             csv.Append('\uFEFF'); // UTF-8 BOM so Excel renders Arabic correctly.
-            csv.AppendLine("رقم المعاملة,رقم الحجز,رقم العملية,الغرض,المستأجر,النوع,المبلغ (ج.م),ملاحظة,تاريخ الإنشاء");
-
+            csv.AppendLine("رقم المعاملة,رقم الحجز,طريقة الدفع,الغرض,المستأجر,النوع,المبلغ (ج.م),ملاحظة,تاريخ الإنشاء");
             foreach (var tx in model.Transactions)
             {
                 csv.Append(tx.Id).Append(',')
                    .Append(tx.BookingId).Append(',')
-                   .Append(CsvEscape(tx.Booking?.Id.ToString())).Append(',')
+                   .Append(CsvEscape(tx.Booking?.PaymentMethod)).Append(',')
                    .Append(CsvEscape(tx.Booking?.Item?.Title)).Append(',')
                    .Append(CsvEscape(tx.Booking?.Renter?.FullName)).Append(',')
                    .Append(CsvEscape(EscrowTypeLabel(tx.Type))).Append(',')
@@ -741,7 +750,11 @@ namespace Salefny.Controllers
         private static string CsvEscape(string? value)
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
+            // Neutralise spreadsheet formulas (=, +, -, @) coming from user-controlled text.
+            if ("=+-@\t\r".Contains(value[0])) value = "'" + value;
             return "\"" + value.Replace("\"", "\"\"") + "\"";
+
+
         }
 
         private static string EscrowTypeLabel(EscrowTransactionType type) => type switch
