@@ -130,7 +130,7 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ## 5.Roles & Responsibilities
 
-The project's features, divided between the five team members. Each feature is counted once.
+The project's features, divided between the five team members.
 
 | Member | Features |
 |---|---|
@@ -147,11 +147,11 @@ The project's features, divided between the five team members. Each feature is c
 
 | KPI | Target |
 |---|---|
-| Core features (FR-01 to FR-15) | All working end to end |
+| Core features | All working end to end |
 | Double bookings in testing | 0 |
-| Time for a new tester to complete a booking | Under 5 minutes |
-| Time for an owner to create a listing | Under 5 minutes |
-| Time for an admin to process an ID verification | Under 1 minute |
+| Time for a new tester to complete a booking | Under 15 minutes |
+| Time for an owner to create a listing | Under 15 minutes |
+| Time for an admin to process an ID verification | Under 5 minute |
 | Main page load time | Under 3 seconds |
 | Responsiveness | Mobile, tablet, and desktop |
 | Final delivery | Code, documentation, demo video, and presentation delivered on time |
