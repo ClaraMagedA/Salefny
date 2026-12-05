@@ -6,6 +6,10 @@ namespace SalefnyMVC.Models.Enums
         Held,
         Released,
         Frozen,
-        Deducted
+        Deducted,
+
+        // Cash on delivery: the deposit is due at handover and has not been collected yet,
+        // so it must never be reported as held.
+        PendingCollection
     }
 }

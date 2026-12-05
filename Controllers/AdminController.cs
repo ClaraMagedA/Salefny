@@ -75,7 +75,8 @@ namespace Salefny.Controllers
                              || b.Status == BookingStatus.Completed)
                     .Sum(b => b.TotalRentalAmount),
                 EscrowHeld = bookings.Where(b => b.DepositStatus == DepositStatus.Held).Sum(b => b.EscrowDepositAmount),
-                EscrowFrozen = bookings.Where(b => b.DepositStatus == DepositStatus.Frozen).Sum(b => b.EscrowDepositAmount)
+                EscrowFrozen = bookings.Where(b => b.DepositStatus == DepositStatus.Frozen).Sum(b => b.EscrowDepositAmount),
+                EscrowPendingCash = bookings.Where(b => b.DepositStatus == DepositStatus.PendingCollection).Sum(b => b.EscrowDepositAmount)
             };
 
             // Top 5 categories by number of bookings on their items.

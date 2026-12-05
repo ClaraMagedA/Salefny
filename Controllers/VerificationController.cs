@@ -29,6 +29,7 @@ namespace SalefnyMVC.Controllers
         private const string DocExpiryKey = "Verification.DocExpiry";
         private const string DocNameKey = "Verification.DocName";
         private const string DocImageKey = "Verification.DocImage";
+        private const string VerificationIdKey = "Verification.RecordId";
         private const string SmsSentKey = "Verification.SmsSent"; // "true" = OTP was really emailed
 
         private readonly UserManager<ApplicationUser> _userManager;
@@ -142,6 +143,55 @@ namespace SalefnyMVC.Controllers
 
             var savedDocumentPath = upload.Path;
 
+            // Save the captured document and the data read from it right now. The OTP step
+            // only confirms the email; it must not be the step that decides whether the
+            // capture is stored, because a lost session or a closed tab used to drop it.
+            var verification = await _context.IdentityVerifications
+                .FirstOrDefaultAsync(v => v.UserId == user.Id);
+            var previousImagePath = verification?.FrontIdImagePath;
+            if (verification == null)
+            {
+                verification = new IdentityVerification { UserId = user.Id };
+                _context.IdentityVerifications.Add(verification);
+            }
+
+            verification.DocumentType = model.DocumentType;
+            verification.DocumentHolderName = documentName;
+            verification.NationalIdNumber = documentNumber;
+            verification.NationalIdExpiryDate = model.ExpiryDate;
+            verification.FrontIdImagePath = savedDocumentPath;
+            if (string.IsNullOrWhiteSpace(verification.SelfieImagePath))
+                verification.SelfieImagePath = "/images/verification/selfie-placeholder.svg";
+            verification.Status = VerificationStatus.Pending;
+            verification.AdminNote = null;
+            verification.ReviewedByAdminId = null;
+            verification.ReviewedAt = null;
+            verification.SubmittedAt = DateTime.UtcNow;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "تعذر حفظ بيانات توثيق الهوية للمستخدم {UserId}", user.Id);
+                DeleteDocumentImage(savedDocumentPath);
+                ModelState.AddModelError("", "تعذر حفظ بيانات المستند في قاعدة البيانات. حاول مرة أخرى.");
+                return View(model);
+            }
+
+            HttpContext.Session.SetString(VerificationIdKey, verification.Id.ToString(CultureInfo.InvariantCulture));
+
+            // The replaced capture is no longer referenced by any record.
+            if (!string.IsNullOrWhiteSpace(previousImagePath)
+                && !string.Equals(previousImagePath, savedDocumentPath, StringComparison.OrdinalIgnoreCase)
+                && previousImagePath.StartsWith("/uploads/verifications/", StringComparison.OrdinalIgnoreCase))
+            {
+                DeleteDocumentImage(previousImagePath);
+            }
+
+            _logger.LogInformation("تم حفظ صورة مستند التوثيق للمستخدم {UserId} في {Path}", user.Id, savedDocumentPath);
+
             // Generate a 6-digit one-time password and keep it in the server-side session.
             var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(CultureInfo.InvariantCulture);
             HttpContext.Session.SetString(OtpKey, otp);
@@ -179,9 +229,9 @@ namespace SalefnyMVC.Controllers
 
             if (!sent)
             {
-                DeleteDocumentImage(savedDocumentPath);
-                ClearOtpSession();
-                ModelState.AddModelError("", "تعذر إرسال رمز التحقق إلى بريدك الإلكتروني. حاول مرة أخرى.");
+                // The capture is already stored; keep it so a mail outage does not lose the
+                // document the user just photographed.
+                ModelState.AddModelError("", "تعذر إرسال رمز التحقق إلى بريدك الإلكتروني. بيانات المستند محفوظة، حاول مرة أخرى.");
                 ViewBag.SmsSent = false;
                 ViewBag.DemoOtp = null;
                 return View(model);
@@ -247,28 +297,32 @@ namespace SalefnyMVC.Controllers
             user.EmailConfirmed = true;
             await _userManager.UpdateAsync(user);
 
-            var documentExpiryRaw = HttpContext.Session.GetString(DocExpiryKey) ?? DateTime.Today.AddYears(5).ToString("O", CultureInfo.InvariantCulture);
-            var documentType = HttpContext.Session.GetString(DocTypeKey) ?? "NationalId";
-            var documentHolderName = HttpContext.Session.GetString(DocNameKey) ?? string.Empty;
-            var documentNumber = HttpContext.Session.GetString(DocNumberKey) ?? string.Empty;
-            var documentImagePath = HttpContext.Session.GetString(DocImageKey) ?? "/images/verification/front-placeholder.svg";
-            var documentExpiry = DateTime.Parse(documentExpiryRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-
-            // UserId is unique, so a rejected or resubmitted request updates the existing record.
-            var verification = await _context.IdentityVerifications
-                .FirstOrDefaultAsync(v => v.UserId == user.Id);
+            // The capture was stored when the document was uploaded, so this step only
+            // confirms the email and moves that same record to the admin review queue.
+            var verification = await FindSavedVerificationAsync(user.Id);
             if (verification == null)
             {
-                verification = new IdentityVerification { UserId = user.Id };
-                _context.IdentityVerifications.Add(verification);
+                ModelState.AddModelError("", "لم يتم العثور على بيانات المستند المحفوظة. أعد التقاط الصورة مرة أخرى.");
+                return View();
             }
 
-            verification.DocumentType = documentType;
-            verification.DocumentHolderName = documentHolderName;
-            verification.NationalIdNumber = documentNumber;
-            verification.NationalIdExpiryDate = documentExpiry;
-            verification.FrontIdImagePath = documentImagePath;
-            verification.SelfieImagePath = "/images/verification/selfie-placeholder.svg";
+            // Session values are the exact values that were validated; use them when present.
+            var documentType = HttpContext.Session.GetString(DocTypeKey);
+            var documentHolderName = HttpContext.Session.GetString(DocNameKey);
+            var documentNumber = HttpContext.Session.GetString(DocNumberKey);
+            var documentImagePath = HttpContext.Session.GetString(DocImageKey);
+            var documentExpiryRaw = HttpContext.Session.GetString(DocExpiryKey);
+
+            if (!string.IsNullOrWhiteSpace(documentType)) verification.DocumentType = documentType;
+            if (!string.IsNullOrWhiteSpace(documentHolderName)) verification.DocumentHolderName = documentHolderName;
+            if (!string.IsNullOrWhiteSpace(documentNumber)) verification.NationalIdNumber = documentNumber;
+            if (!string.IsNullOrWhiteSpace(documentImagePath)) verification.FrontIdImagePath = documentImagePath;
+            if (!string.IsNullOrWhiteSpace(documentExpiryRaw)
+                && DateTime.TryParse(documentExpiryRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsedExpiry))
+                verification.NationalIdExpiryDate = parsedExpiry;
+            if (string.IsNullOrWhiteSpace(verification.SelfieImagePath))
+                verification.SelfieImagePath = "/images/verification/selfie-placeholder.svg";
+
             verification.Status = VerificationStatus.Pending;
             verification.AdminNote = null;
             verification.ReviewedByAdminId = null;
@@ -288,6 +342,25 @@ namespace SalefnyMVC.Controllers
             return RedirectToAction("Profile", "Account");
         }
 
+        /// <summary>
+        /// Returns the verification record saved for this user, preferring the row id kept in
+        /// session. The user's existing row is the fallback, so a lost session still finds the
+        /// captured document instead of dropping the submission.
+        /// </summary>
+        private async Task<IdentityVerification?> FindSavedVerificationAsync(string userId)
+        {
+            var idRaw = HttpContext.Session.GetString(VerificationIdKey);
+            if (int.TryParse(idRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var verificationId))
+            {
+                var byId = await _context.IdentityVerifications
+                    .FirstOrDefaultAsync(v => v.Id == verificationId && v.UserId == userId);
+                if (byId != null) return byId;
+            }
+
+            return await _context.IdentityVerifications
+                .FirstOrDefaultAsync(v => v.UserId == userId);
+        }
+
         private async Task<(string? Path, string? Error)> SaveDocumentImageAsync(IFormFile file)
         {
             if (file.Length == 0)
@@ -302,7 +375,9 @@ namespace SalefnyMVC.Controllers
 
             var webRoot = _environment.WebRootPath;
             if (string.IsNullOrWhiteSpace(webRoot))
-                return (null, "تعذر حفظ صورة المستند.");
+                // WebRootPath can be null on some hosting setups; fall back to the
+                // conventional folder instead of refusing to store the capture.
+                webRoot = Path.Combine(_environment.ContentRootPath, "wwwroot");
 
             var folderName = Guid.NewGuid().ToString("N");
             var folder = Path.Combine(webRoot, "uploads", "verifications", folderName);
@@ -317,8 +392,9 @@ namespace SalefnyMVC.Controllers
                 await file.CopyToAsync(stream);
                 return (relativePath, null);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "تعذر حفظ صورة المستند في {Folder}", folder);
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
                 return (null, "تعذر حفظ صورة المستند. حاول مرة أخرى.");
             }
@@ -377,6 +453,7 @@ namespace SalefnyMVC.Controllers
             HttpContext.Session.Remove(DocExpiryKey);
             HttpContext.Session.Remove(DocNameKey);
             HttpContext.Session.Remove(DocImageKey);
+            HttpContext.Session.Remove(VerificationIdKey);
             HttpContext.Session.Remove(SmsSentKey);
         }
     }

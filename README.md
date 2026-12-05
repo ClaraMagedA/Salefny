@@ -1,6 +1,6 @@
 # Salefny (سلفني)
 
-### Need It? Rent It. Return It.
+### Need It? Use It. Return It.
 
 Salefny is an online platform built on the Sharing Economy model, similar to Airbnb, but focused on tools, equipment, and personal or professional assets instead of real estate. It provides a secure framework for peer-to-peer asset sharing, allowing owners to benefit from unused items while giving renters budget-friendly access to what they need.
 
@@ -12,7 +12,7 @@ Salefny is an online platform built on the Sharing Economy model, similar to Air
 2. [Project Idea](#2-project-idea)
 3. [Team Members](#3-team-members)
 4. [Work Plan](#4-work-plan)
-5. [Roles & Responsibilities](#5-roles--responsibilities)
+5. [Work Distribution](#5-work-distribution)
 6. [KPIs](#6-kpis)
 7. [Instructor](#7-instructor)
 8. [Project Files](#8-project-files)
@@ -99,13 +99,13 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ## 3. Team Members
 
-| # | Name | Role |
-|---|---|---|
-| 1 | Clara Maged Abdalla Makary | Project Manager & UI/UX Designer |
-| 2 | Mai Ashraf Abdallah Hassan | Backend Developer |
-| 3 | Nourhan Ramadan Hassan Hamshary | Frontend Developer & UI/UX Designer |
-| 4 | Shorouk Hany Mostafa Mohamed | Database Designer |
-| 5 | Rovana Sameh Sami Sorour | QA / Tester |
+| # | Name |
+|---|---|
+| 1 | Clara Maged Abdalla Makary |
+| 2 | Mai Ashraf Abdallah Hassan |
+| 3 | Nourhan Ramadan Hassan Hamshary |
+| 4 | Shorouk Hany Mostafa Mohamed |
+| 5 | Rovana Sameh Sami Sorour |
 
 ---
 
@@ -128,16 +128,18 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ---
 
-## 5. Roles & Responsibilities
+## 5. Work Distribution
 
-| Role | Responsibility |
-|---|---|
-| **Project Manager / Scrum Master** | Planning, sprint coordination, and deadline tracking |
-| **Backend Developer(s)** | Controllers, services, EF Core, and business logic |
-| **Frontend Developer(s)** | Razor views, Bootstrap, JavaScript, and calendar |
-| **Database Designer** | ERD, database schema, migrations, and seed data |
-| **QA / Tester** | Test cases, bug reports, and regression testing |
-| **UI/UX Designer** | Wireframes, mockups, and style guide |
+The project's 37 features, divided between the five team members. Each feature is counted once.
+
+| Member | Features | Count |
+|---|---|---|
+| **Clara Maged** (Team Lead, Project Manager & UI/UX) | Landing page and public content pages; owner request flow; admin dashboard and analytics; admin roles and manage admins; solution setup, DI and routing; project documentation; seeded admin accounts and verification flow; password reset flow | 8 |
+| **Mai Ashraf** (Backend) | Email OTP second step at login; ID verification service (eKYC backend); booking service layer; booking request, price and deposit calculation; booking workflow (approve, reject, cancel, handover, complete); ratings and reviews; in-app notifications; SMS gateway for OTP | 8 |
+| **Nourhan Ramadan** (Frontend & UI/UX) | Shared layout, navigation and theme; profile and edit profile; item details page; cash-on-delivery escrow correction; ID verification saved on upload; item listing create, edit and hide with photo upload; public profile page | 7 |
+| **Shorouk Hany** (Database Designer) | Database schema, DbContext and 15 migrations; seed data (categories, showcase items, admin accounts); search, filters, sorting and paging query layer; availability calendar and date blocks; admin escrow ledger; admin category management; admin user management records | 7 |
+| **Rovana Sameh** (QA) | Listing approval review; admin disputes management; email delivery over SMTP; payment method selection and payment simulation; login page custom validation and UX; local item images and all 27 governorates; unit tests (two xUnit suites) | 7 |
+| **Total** | | **37** |
 
 ---
 
@@ -162,6 +164,11 @@ The planned solution follows a layered architecture with separation of concerns:
 |---|---|
 | **Instructor** | Ayed Ali |
 | **Programme** | DEPI Graduation Project |
+
+Programme links:
+
+- [Digital Egypt Pioneers Initiative (DEPI)](https://depi.gov.eg/)
+- [DEPI programme page on MCIT](https://mcit.gov.eg/en/Human_Capacity/MCIT/Digital_Egypt_Pioneers_Initiative)
 
 ---
 
@@ -267,7 +274,7 @@ Salefny/
 
 # Salefny
 
-Need It? Rent It. Return It.
+Need It? Use It. Return It.
 
 ---
 
