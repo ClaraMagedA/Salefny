@@ -2,6 +2,7 @@
 @using SalefnyMVC.Services
 @{
     ViewData["Title"] = "حجز الغرض والدفع الآمن";
+
     var image = Model.ItemImages?.OrderBy(i => i.AngleIndex).FirstOrDefault()?.ImagePath
                 ?? "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=100&q=80";
 
