@@ -1,6 +1,6 @@
 # Salefny (سلفني)
 
-### Need It? Rent It. Return It.
+### Need It? Use It. Return It.
 
 Salefny is an online platform built on the Sharing Economy model, similar to Airbnb, but focused on tools, equipment, and personal or professional assets instead of real estate. It provides a secure framework for peer-to-peer asset sharing, allowing owners to benefit from unused items while giving renters budget-friendly access to what they need.
 
@@ -12,10 +12,9 @@ Salefny is an online platform built on the Sharing Economy model, similar to Air
 2. [Project Idea](#2-project-idea)
 3. [Team Members](#3-team-members)
 4. [Work Plan](#4-work-plan)
-5. [Roles & Responsibilities](#5-roles--responsibilities)
-6. [KPIs](#6-kpis)
-7. [Instructor](#7-instructor)
-8. [Project Files](#8-project-files)
+5. [KPIs](#5-kpis)
+6. [Instructor](#6-instructor)
+7. [Project Files](#7-project-files)
 
 ---
 
@@ -128,20 +127,7 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ---
 
-## 5. Roles & Responsibilities
-
-| Role | Responsibility |
-|---|---|
-| **Project Manager / Scrum Master** | Planning, sprint coordination, and deadline tracking |
-| **Backend Developer(s)** | Controllers, services, EF Core, and business logic |
-| **Frontend Developer(s)** | Razor views, Bootstrap, JavaScript, and calendar |
-| **Database Designer** | ERD, database schema, migrations, and seed data |
-| **QA / Tester** | Test cases, bug reports, and regression testing |
-| **UI/UX Designer** | Wireframes, mockups, and style guide |
-
----
-
-## 6. KPIs
+## 5. KPIs
 
 | KPI | Target |
 |---|---|
@@ -156,16 +142,21 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ---
 
-## 7. Instructor
+## 6. Instructor
 
 | | |
 |---|---|
 | **Instructor** | Ayed Ali |
 | **Programme** | DEPI Graduation Project |
 
+Programme links:
+
+- [Digital Egypt Pioneers Initiative (DEPI)](https://depi.gov.eg/)
+- [DEPI programme page on MCIT](https://mcit.gov.eg/en/Human_Capacity/MCIT/Digital_Egypt_Pioneers_Initiative)
+
 ---
 
-## 8. Project Files
+## 7. Project Files
 
 ### Current Files
 
@@ -267,7 +258,7 @@ Salefny/
 
 # Salefny
 
-Need It? Rent It. Return It.
+Need It? Use It. Return It.
 
 ---
 
