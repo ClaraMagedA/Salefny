@@ -25,25 +25,28 @@
     var angleShortNames = new[] { "أمامي", "خلفي", "أيسر", "أيمن", "علوي", "سفلي" };
     var faceKeys = new[] { "front", "back", "left", "right", "top", "bottom" };
 
-    // كل زاوية تُربط بصورتها الحقيقية المرفوعة فقط. لا نكرر صورة واحدة ولا نولّد زوايا وهمية.
+    // كل زاوية تُربط بصورتها المرفوعة. الأغراض الحقيقية تعرض فقط الصور الموجودة،
+    // بينما الأغراض التجريبية القديمة (صورة واحدة في البيانات) تُكمل العرض بالصورة المتاحة.
     var uploadedByAngle = uploaded
         .Where(i => i.AngleIndex >= 1 && i.AngleIndex <= 6)
         .GroupBy(i => i.AngleIndex)
         .ToDictionary(g => g.Key, g => g.First().ImagePath);
 
+    var isDemoItem = Model?.Owner?.Email?.EndsWith("@salefny.local", StringComparison.OrdinalIgnoreCase) == true;
+    var uploadedAngleCount = uploadedByAngle.Count;
+
     var cubeAngles = Enumerable.Range(1, 6).Select(i =>
     {
-        var image = uploadedByAngle.ContainsKey(i) ? uploadedByAngle[i] : null;
+        var uploadedImage = uploadedByAngle.ContainsKey(i) ? uploadedByAngle[i] : null;
         return new
         {
             Angle = i,
             Face = faceKeys[i - 1],
             Label = angleShortNames[i - 1],
             FullLabel = angleNames[i - 1],
-            Image = image
+            Image = uploadedImage ?? (isDemoItem ? mainImage : null)
         };
     }).ToList();
-    var realAngleCount = cubeAngles.Count(a => !string.IsNullOrWhiteSpace(a.Image));
 
     var availabilityStatus = ViewBag.AvailabilityStatus as string ?? "متاح";
     var unavailableWindows = ViewBag.UnavailableWindows as List<string> ?? new List<string>();
@@ -277,26 +280,35 @@
             <div>
                 <h5 class="fw-bold mb-1"><i class="fa-solid fa-cube text-success ms-2"></i> الفحص الفني سداسي الزوايا</h5>
                 <p class="text-muted small mb-0">
-                    مكعب ثلاثي الأبعاد مبني من صور المالك الست: كل وجه هو صورة حقيقية لزاوية واحدة. اسحب المكعب للدوران أو اضغط على أي وجه أدناه.
+                    مكعب ثلاثي الأبعاد يعرض صورة كل زاوية من زوايا الغرض. اسحب المكعب للدوران أو اضغط على أي وجه أدناه.
                 </p>
             </div>
-            <span class="badge @(realAngleCount == 6 ? "bg-success" : "bg-warning text-dark")">
-                <i class="fa-solid fa-shield-halved ms-1"></i> @realAngleCount / 6 زوايا موثقة
-            </span>
+            @if (uploadedAngleCount == 6)
+            {
+                <span class="badge bg-success"><i class="fa-solid fa-shield-halved ms-1"></i> 6 / 6 زوايا موثقة</span>
+            }
+            else if (isDemoItem)
+            {
+                <span class="badge bg-info text-dark"><i class="fa-solid fa-flask ms-1"></i> بيانات تجريبية</span>
+            }
+            else
+            {
+                <span class="badge bg-warning text-dark"><i class="fa-solid fa-shield-halved ms-1"></i> @uploadedAngleCount / 6 زوايا موثقة</span>
+            }
         </div>
 
-        @if (realAngleCount == 0)
+        @if (!isDemoItem && uploadedAngleCount == 0)
         {
             <div class="alert alert-warning small">
                 <i class="fa-solid fa-circle-exclamation ms-1"></i>
-                لم تُرفع أي صورة فحص لهذا الغرض بعد. لا تُعرض زوايا وهمية أو صور مكررة.
+                لم تُرفع أي صورة فحص لهذا الغرض بعد.
             </div>
         }
-        else if (realAngleCount < 6)
+        else if (!isDemoItem && uploadedAngleCount < 6)
         {
             <div class="alert alert-warning small">
                 <i class="fa-solid fa-triangle-exclamation ms-1"></i>
-                تم رفع @realAngleCount من 6 زوايا فقط. الوجوه الناقصة تظهر كإطار فارغ بوضوح، ولا يتم توليد صور بديلة.
+                تم رفع @uploadedAngleCount من 6 زوايا فقط. الوجوه الناقصة تظهر كإطار فارغ بوضوح، ولا يتم توليد صور بديلة.
             </div>
         }
 
