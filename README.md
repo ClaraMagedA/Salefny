@@ -130,16 +130,16 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ## 5. Work Distribution
 
-The project's 37 features, divided between the five team members. Each feature is counted once.
+The project's 36 features, divided between the five team members. Each feature is counted once.
 
 | Member | Features | Count |
 |---|---|---|
-| **Clara Maged** (Team Lead, Project Manager & UI/UX) | Landing page and public content pages; owner request flow; admin dashboard and analytics; admin roles and manage admins; solution setup, DI and routing; project documentation; seeded admin accounts and verification flow; password reset flow | 8 |
-| **Mai Ashraf** (Backend) | Email OTP second step at login; ID verification service (eKYC backend); booking service layer; booking request, price and deposit calculation; booking workflow (approve, reject, cancel, handover, complete); ratings and reviews; in-app notifications; SMS gateway for OTP | 8 |
+| **Clara Maged** (Team Lead, Project Manager & UI/UX) | Landing page and public content pages; owner request flow; admin dashboard and analytics; admin roles and manage admins; solution setup, DI and routing; seeded admin accounts and verification flow; password reset flow; email OTP second step at login | 8 |
+| **Mai Ashraf** (Backend) | ID verification service (eKYC backend); booking service layer; booking request, price and deposit calculation; booking workflow (approve, reject, cancel, handover, complete); ratings and reviews; in-app notifications; SMS gateway for OTP | 7 |
 | **Nourhan Ramadan** (Frontend & UI/UX) | Shared layout, navigation and theme; profile and edit profile; item details page; cash-on-delivery escrow correction; ID verification saved on upload; item listing create, edit and hide with photo upload; public profile page | 7 |
 | **Shorouk Hany** (Database Designer) | Database schema, DbContext and 15 migrations; seed data (categories, showcase items, admin accounts); search, filters, sorting and paging query layer; availability calendar and date blocks; admin escrow ledger; admin category management; admin user management records | 7 |
 | **Rovana Sameh** (QA) | Listing approval review; admin disputes management; email delivery over SMTP; payment method selection and payment simulation; login page custom validation and UX; local item images and all 27 governorates; unit tests (two xUnit suites) | 7 |
-| **Total** | | **37** |
+| **Total** | | **36** |
 
 ---
 
