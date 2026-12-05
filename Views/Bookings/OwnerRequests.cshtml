@@ -66,10 +66,7 @@
                             </span>
                             <span class="text-muted small d-block mt-1">
                                 الدفع: @paymentName(booking.PaymentMethod)
-                                @if (!string.IsNullOrWhiteSpace(booking.PaymentReference))
-                                {
-                                    <text> | رقم العملية: @booking.PaymentReference</text>
-                                }
+
                                 <text> | التسليم: @(booking.DeliveryMethod == "Courier" ? "مندوب توصيل" : "مقابلة مباشرة")</text>
                             </span>
                             @if (!string.IsNullOrWhiteSpace(booking.DeliveryDetails))

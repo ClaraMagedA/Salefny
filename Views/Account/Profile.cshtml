@@ -99,7 +99,7 @@
             </div>
             <div>
                 <span class="text-muted small d-block">الضمان المحجوز حالياً</span>
-                <span class="fw-bold text-success fs-5">@Model.EscrowBalance.ToString("N0", CultureInfo.InvariantCulture) ج.م</span>
+                <span class="fw-bold text-success fs-5">@(((decimal)(ViewBag.HeldEscrow ?? 0m)).ToString("N0", CultureInfo.InvariantCulture)) ج.م</span>
             </div>
         </div>
     </div>

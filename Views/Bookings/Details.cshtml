@@ -6,7 +6,7 @@
     ViewData["ActiveAccountTab"] = isOwner ? "OwnerRequests" : "MyBookings";
     var canShowPhone = ViewBag.CanShowPhone is bool showPhone && showPhone;
     var days = BusinessRules.RentalDays(Model.StartDate, Model.EndDate);
-    var fee = Model.TotalRentalAmount * 0.10m;
+    var fee = BusinessRules.ServiceFee(Model.TotalRentalAmount);
     var grandTotal = Model.TotalRentalAmount + fee + Model.EscrowDepositAmount;
 
     Func<BookingStatus, string> statusName = s => s switch
@@ -172,7 +172,7 @@
                     <strong>@Model.TotalRentalAmount.ToString("N0") ج.م</strong>
                 </div>
                 <div class="d-flex justify-content-between small mb-2 text-muted">
-                    <span>رسوم الخدمة (10% — للعرض فقط):</span>
+                    <span>رسوم الخدمة (@((int)(BusinessRules.ServiceFeeRate * 100))% — للعرض فقط):</span>
                     <strong>@fee.ToString("N0") ج.م</strong>
                 </div>
                 <div class="d-flex justify-content-between small mb-2 text-warning">
@@ -197,7 +197,7 @@
                     <div class="small mb-2"><span class="text-muted">بيانات الاستلام:</span> @Model.DeliveryDetails</div>
                 }
                 <div class="small mb-2"><span class="text-muted">طريقة الدفع:</span> @paymentName(Model.PaymentMethod)</div>
-                @if (!string.IsNullOrWhiteSpace(Model.PaymentReference))
+                @if (!isOwner && !string.IsNullOrWhiteSpace(Model.PaymentReference))
                 {
                     <div class="small mb-2" dir="ltr"><span class="text-muted">رقم العملية:</span> @Model.PaymentReference</div>
                 }

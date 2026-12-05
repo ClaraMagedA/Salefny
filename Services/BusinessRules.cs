@@ -13,6 +13,8 @@ namespace SalefnyMVC.Services
         public const int MaxBookingDays = 30;
         public const int MaxAdvanceDays = 180;
         public const int MaxItemPhotos = 8;
+        public const string CashOnDelivery = "CashOnDelivery";
+        public const decimal ServiceFeeRate = 0.10m;
 
         public static int RentalDays(DateTime startDate, DateTime endDate)
         {
@@ -28,6 +30,16 @@ namespace SalefnyMVC.Services
 
         public static decimal RentalTotal(int days, decimal pricePerDay)
             => days <= 0 ? 0 : days * pricePerDay;
+
+        public static decimal ServiceFee(decimal rent)
+            => Math.Round(rent * ServiceFeeRate, 2, MidpointRounding.AwayFromZero);
+        /// <summary>True when the text contains 13-19 digits in a row (spaces/dashes ignored), i.e. looks like a full card number.</summary>
+
+        public static bool ContainsCardNumber(string? text)
+            => !string.IsNullOrWhiteSpace(text)
+            && System.Text.RegularExpressions.Regex.IsMatch(text.Replace(" ", "").Replace("-", ""), @"\d{13,19}");
+
+
 
         public static decimal AverageRating(IEnumerable<int> ratings)
         {

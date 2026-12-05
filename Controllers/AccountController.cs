@@ -655,6 +655,11 @@ namespace SalefnyMVC.Controllers
             if (user == null) return Challenge();
 
             await SetNotificationCountAsync(user.Id);
+            ViewBag.HeldEscrow = await _context.Bookings
+                .Where(b => b.RenterId == user.Id
+                 && (b.DepositStatus == DepositStatus.Held || b.DepositStatus == DepositStatus.Frozen))
+                .SumAsync(b => b.EscrowDepositAmount);
+
             return View(user);
         }
 

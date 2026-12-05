@@ -102,6 +102,17 @@ namespace Salefny.Controllers
                 return RedirectToAction("OwnerRequests", "Bookings");
             }
 
+            // Inspections are only valid while the rental is Active. This stops a second submission on a
+            // Completed booking (duplicate Release) and a no-damage receipt that would release a Frozen deposit.
+
+            if (booking.Status != BookingStatus.Active)
+            {
+                TempData["Error"] = "لا يمكن تسجيل فحص لهذا الحجز في حالته الحالية.";
+                return RedirectToAction(isRenter ? "MyBookings" : "OwnerRequests", "Bookings");
+
+            }
+
+
             if (inspectionPhotos == null || inspectionPhotos.Count < 6 || inspectionPhotos.Any(f => f == null || f.Length == 0))
             {
                 TempData["Error"] = "يرجى إرفاق صور للزوايا الست جميعها قبل الاعتماد.";

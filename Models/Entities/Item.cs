@@ -19,10 +19,12 @@ namespace SalefnyMVC.Models.Entities
 
         [Required]
         [Column(TypeName = "decimal(18,2)")]
+        [Range(0.01, 1000000, ErrorMessage = "سعر اليوم يجب أن يكون أكبر من صفر.")]
         public decimal PricePerDay { get; set; }
 
         [Required]
         [Column(TypeName = "decimal(18,2)")]
+        [Range(0, 10000000, ErrorMessage = "قيمة التأمين غير صحيحة.")]
         public decimal SecurityDeposit { get; set; }
 
         [Required]
