@@ -101,6 +101,26 @@ namespace SalefnyMVC.Controllers
                 return View(model);
             }
 
+            if (isNationalId)
+            {
+                var structure = EgyptianNationalId.Check(documentNumber, DateTime.Today);
+                if (!structure.Valid)
+                {
+                    ModelState.AddModelError(nameof(model.DocumentNumber), structure.Error ?? "الرقم القومي غير صحيح.");
+                    return View(model);
+                }
+            }
+
+            var numberUsedByAnother = await _context.IdentityVerifications.AnyAsync(v =>
+                v.NationalIdNumber == documentNumber &&
+                v.UserId != user.Id &&
+                v.Status != VerificationStatus.Rejected);
+            if (numberUsedByAnother)
+            {
+                ModelState.AddModelError(nameof(model.DocumentNumber), "هذا الرقم مستخدم بالفعل في حساب آخر. إذا كان هذا خطأ تواصل مع الإدارة.");
+                return View(model);
+            }
+
             if (!isNationalId && !Regex.IsMatch(documentNumber, @"^[A-Za-z0-9]{6,20}$"))
             {
                 ModelState.AddModelError(nameof(model.DocumentNumber), "رقم جواز السفر يجب أن يكون بين 6 و20 حرفاً أو رقماً.");
@@ -114,11 +134,11 @@ namespace SalefnyMVC.Controllers
             }
 
             var documentName = NormalizeIdentityName(model.DocumentHolderName);
-            if (string.IsNullOrEmpty(documentName) ||
-                !string.Equals(documentName, NormalizeIdentityName(user.FullName), StringComparison.Ordinal))
+            var readNameTokens = IdentityNameTokens(model.DocumentHolderName);
+            if (!EgyptianNationalId.NameMatches(readNameTokens, IdentityNameTokens(user.FullName)))
             {
                 ModelState.AddModelError(nameof(model.DocumentHolderName),
-                    $"الاسم المقروء من المستند يجب أن يطابق اسمك في الملف الشخصي ({user.FullName}).");
+                    $"الاسم المقروء من المستند لا يطابق اسمك في الملف الشخصي ({user.FullName}). يجب أن يحتوي على أسماء ملفك الشخصي (اسمان على الأقل ونصف الأسماء)، ويُسمح باسم إضافي. راجع القراءة أو عدّلها.");
                 return View(model);
             }
 
@@ -373,6 +393,20 @@ namespace SalefnyMVC.Controllers
             if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
                 return (null, "يرجى استخدام صورة بصيغة JPG أو PNG أو WebP.");
 
+            var header = new byte[12];
+            await using (var probe = file.OpenReadStream())
+            {
+                var read = 0;
+                while (read < header.Length)
+                {
+                    var n = await probe.ReadAsync(header.AsMemory(read, header.Length - read));
+                    if (n == 0) break;
+                    read += n;
+                }
+            }
+            if (!EgyptianNationalId.HasImageSignature(header, extension))
+                return (null, "الملف ليس صورة JPG أو PNG أو WebP صحيحة. التقط صورة جديدة للمستند.");
+
             var webRoot = _environment.WebRootPath;
             if (string.IsNullOrWhiteSpace(webRoot))
                 // WebRootPath can be null on some hosting setups; fall back to the
@@ -434,6 +468,7 @@ namespace SalefnyMVC.Controllers
                 {
                     '\u0622' or '\u0623' or '\u0625' => '\u0627', // آ أ إ => ا
                     '\u0629' => '\u0647',                           // ة => ه
+                    '\u0649' => '\u064A',                           // ى => ي
                     _ => c
                 };
                 builder.Append(mapped);
@@ -441,6 +476,12 @@ namespace SalefnyMVC.Controllers
 
             return builder.ToString().Trim();
         }
+
+        private static List<string> IdentityNameTokens(string? value) =>
+            NormalizeIdentityName(value)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(t => t.Length >= 2)
+                .ToList();
 
         private void ClearOtpSession()
         {
