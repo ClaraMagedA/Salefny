@@ -25,8 +25,7 @@
     var angleShortNames = new[] { "أمامي", "خلفي", "أيسر", "أيمن", "علوي", "سفلي" };
     var faceKeys = new[] { "front", "back", "left", "right", "top", "bottom" };
 
-    // كل زاوية تُربط بصورتها المرفوعة. الأغراض الحقيقية تعرض فقط الصور الموجودة،
-    // بينما الأغراض التجريبية القديمة (صورة واحدة في البيانات) تُكمل العرض بالصورة المتاحة.
+    // كل زاوية تُربط بصورتها المرفوعة فقط. لا تُكرَّر أي صورة لملء وجه ناقص.
     var uploadedByAngle = uploaded
         .Where(i => i.AngleIndex >= 1 && i.AngleIndex <= 6)
         .GroupBy(i => i.AngleIndex)
@@ -35,6 +34,11 @@
     var isDemoItem = Model?.Owner?.Email?.EndsWith("@salefny.local", StringComparison.OrdinalIgnoreCase) == true;
     var uploadedAngleCount = uploadedByAngle.Count;
 
+    // الأغراض التجريبية تستخدم صوراً توضيحية متعددة، لذا نعرض تسميات محايدة
+    // بدلاً من ادعاء أن كل صورة هي زاوية فحص فعلية لنفس القطعة.
+    var demoShortNames = new[] { "صورة 1", "صورة 2", "صورة 3", "صورة 4", "صورة 5", "صورة 6" };
+    var demoFullNames = new[] { "صورة توضيحية 1", "صورة توضيحية 2", "صورة توضيحية 3", "صورة توضيحية 4", "صورة توضيحية 5", "صورة توضيحية 6" };
+
     var cubeAngles = Enumerable.Range(1, 6).Select(i =>
     {
         var uploadedImage = uploadedByAngle.ContainsKey(i) ? uploadedByAngle[i] : null;
@@ -42,9 +46,9 @@
         {
             Angle = i,
             Face = faceKeys[i - 1],
-            Label = angleShortNames[i - 1],
-            FullLabel = angleNames[i - 1],
-            Image = uploadedImage ?? (isDemoItem ? mainImage : null)
+            Label = isDemoItem ? demoShortNames[i - 1] : angleShortNames[i - 1],
+            FullLabel = isDemoItem ? demoFullNames[i - 1] : angleNames[i - 1],
+            Image = uploadedImage
         };
     }).ToList();
 
@@ -283,13 +287,17 @@
                     مكعب ثلاثي الأبعاد يعرض صورة كل زاوية من زوايا الغرض. اسحب المكعب للدوران أو اضغط على أي وجه أدناه.
                 </p>
             </div>
-            @if (uploadedAngleCount == 6)
+            @if (isDemoItem && Model?.Id == 110)
             {
-                <span class="badge bg-success"><i class="fa-solid fa-shield-halved ms-1"></i> 6 / 6 زوايا موثقة</span>
+                <span class="badge bg-success"><i class="fa-solid fa-cube ms-1"></i> 6 زوايا حقيقية مولّدة (بيانات تجريبية)</span>
             }
             else if (isDemoItem)
             {
-                <span class="badge bg-info text-dark"><i class="fa-solid fa-flask ms-1"></i> بيانات تجريبية</span>
+                <span class="badge bg-info text-dark"><i class="fa-solid fa-images ms-1"></i> 6 صور توضيحية (بيانات تجريبية)</span>
+            }
+            else if (uploadedAngleCount == 6)
+            {
+                <span class="badge bg-success"><i class="fa-solid fa-shield-halved ms-1"></i> 6 / 6 زوايا موثقة</span>
             }
             else
             {
