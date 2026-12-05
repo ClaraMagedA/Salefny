@@ -22,6 +22,9 @@ namespace SalefnyMVC.ViewModels
         public decimal EscrowHeld { get; set; }
         public decimal EscrowFrozen { get; set; }
 
+        /// <summary>Cash deposits still due at handover; nothing has been collected yet.</summary>
+        public decimal EscrowPendingCash { get; set; }
+
         public List<CategoryBookingStat> TopCategories { get; set; } = new();
         public List<MonthlyBookingStat> BookingsPerMonth { get; set; } = new();
 
