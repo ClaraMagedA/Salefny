@@ -374,6 +374,7 @@ namespace Salefny.Controllers
                 await _escrow.ReleaseAsync(booking.Id, userId, "إلغاء الحجز قبل التسليم");
             else if (booking.DepositStatus == DepositStatus.PendingCollection)
                 // Cash was never collected, so there is nothing to release.
+
                 booking.DepositStatus = DepositStatus.NotHeld;
 
             await _context.SaveChangesAsync();

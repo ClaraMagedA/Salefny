@@ -229,6 +229,7 @@ namespace Salefny.Controllers
                 return RedirectToAction("OwnerRequest", "Account");
             }
 
+
             ViewBag.Categories = await _context.Categories.ToListAsync();
 
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
