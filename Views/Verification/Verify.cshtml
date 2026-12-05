@@ -148,6 +148,7 @@
 
             let stream = null;
             let previewUrl = null;
+            let scanTimer = null;
 
             function setStatus(message, type) {
                 statusBox.className = 'alert small py-2 px-3 mt-3 mb-0 alert-' + (type || 'info');
@@ -318,11 +319,26 @@ function findNationalId(text) {
                 await scanDocument(blob);
             }
 
+            function clearScanWatchdog() {
+                if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+            }
+
+            // Reading a document can hang (slow CDN, heavy photo). After a few seconds the
+            // fields open for manual entry so the form is never stuck at the picture step.
+            function startScanWatchdog() {
+                clearScanWatchdog();
+                scanTimer = setTimeout(function () {
+                    enableManualEdit('القراءة الآلية بتاخد وقت. تقدر تعدّل الحقول يدوياً أو تعيد الالتقاط.');
+                }, 12000);
+            }
+
             async function scanDocument(image) {
                 clearScan();
                 setStatus('جاري قراءة بيانات المستند من الصورة...', 'info');
+                startScanWatchdog();
 
                 if (!window.Tesseract || !Tesseract.createWorker) {
+                    clearScanWatchdog();
                     enableManualEdit('المسح الآلي غير متاح حالياً. اضغط «تعديل القراءة» وأدخل البيانات الظاهرة على المستند.');
                     return;
                 }
@@ -351,6 +367,7 @@ function findNationalId(text) {
                     nameInput.value = guessName(araText);
 
                     updateSubmitState();
+                    clearScanWatchdog();
 
                     if (numberInput.value && expiryInput.value && nameInput.value) {
                         setStatus('تمت قراءة البيانات من الصورة. راجع الحقول ثم أرسل رمز التحقق.', 'success');
@@ -358,12 +375,14 @@ function findNationalId(text) {
                         enableManualEdit('تعذرت قراءة بعض البيانات بوضوح. عدّل الحقول أو أعد التقاط الصورة.');
                     }
                 } catch (error) {
+                    clearScanWatchdog();
                     enableManualEdit('تعذرت قراءة الصورة آلياً. عدّل الحقول يدوياً أو أعد التقاط الصورة.');
                 }
             }
 
             function retake() {
                 stopCamera();
+                clearScanWatchdog();
                 fileInput.value = '';
                 if (previewUrl) URL.revokeObjectURL(previewUrl);
                 previewUrl = null;
