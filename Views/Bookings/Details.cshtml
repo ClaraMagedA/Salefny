@@ -31,6 +31,7 @@
     Func<DepositStatus, string> depositName = d => d switch
     {
         DepositStatus.Held => "محتجز لصالح الحجز",
+        DepositStatus.PendingCollection => "مستحق نقداً عند التسليم (لم يُحصَّل بعد)",
         DepositStatus.Released => "مُطلق",
         DepositStatus.Frozen => "مجمد لحين بت النزاع",
         DepositStatus.Deducted => "خصم جزئي أو كلي",
