@@ -8,6 +8,7 @@ namespace SalefnyMVC.Services
     public interface IEscrowService
     {
         Task HoldAsync(int bookingId, string? actorId = null);
+        Task MarkPendingCashAsync(int bookingId, string? actorId = null);
         Task ReleaseAsync(int bookingId, string? actorId = null, string? note = null);
         Task FreezeAsync(int bookingId, string? actorId = null, string? note = null);
         Task DeductAsync(int bookingId, decimal amount, string? actorId = null, string? note = null);
@@ -45,14 +46,38 @@ namespace SalefnyMVC.Services
         {
             var booking = await GetAsync(bookingId);
             if (booking == null || booking.EscrowDepositAmount <= 0) return;
-            if (booking.DepositStatus != DepositStatus.NotHeld && booking.DepositStatus != DepositStatus.Released) return;
+            if (booking.DepositStatus is not (DepositStatus.NotHeld or DepositStatus.Released or DepositStatus.PendingCollection)) return;
+
+            var isCash = string.Equals(booking.PaymentMethod, "CashOnDelivery", StringComparison.OrdinalIgnoreCase);
 
             booking.DepositStatus = DepositStatus.Held;
             booking.UpdatedAt = DateTime.UtcNow;
-            Add(bookingId, EscrowTransactionType.Hold, booking.EscrowDepositAmount, actorId, "حجز مبلغ التأمين بعد موافقة المالك");
+            Add(bookingId, EscrowTransactionType.Hold, booking.EscrowDepositAmount, actorId,
+                isCash ? "تحصيل مبلغ التأمين نقداً عند تسليم الغرض" : "حجز مبلغ التأمين بعد موافقة المالك");
             await _context.SaveChangesAsync();
             await _notifications.NotifyAsync(booking.RenterId,
-                $"تم حجز مبلغ تأمين بقيمة {booking.EscrowDepositAmount:N2} ج.م للحجز رقم {booking.Id}.",
+                isCash
+                    ? $"تم تحصيل مبلغ تأمين نقداً بقيمة {booking.EscrowDepositAmount:N2} ج.م عند تسليم الحجز رقم {booking.Id}."
+                    : $"تم حجز مبلغ تأمين بقيمة {booking.EscrowDepositAmount:N2} ج.م للحجز رقم {booking.Id}.",
+                "deposit", $"/Bookings/MyBookings");
+        }
+
+        /// <summary>
+        /// Cash on delivery: no money has moved yet, so the deposit is only expected at
+        /// handover. Recording it as held here is what made cash bookings show a held
+        /// escrow amount that was never actually collected.
+        /// </summary>
+        public async Task MarkPendingCashAsync(int bookingId, string? actorId = null)
+        {
+            var booking = await GetAsync(bookingId);
+            if (booking == null || booking.EscrowDepositAmount <= 0) return;
+            if (booking.DepositStatus is not (DepositStatus.NotHeld or DepositStatus.Released)) return;
+
+            booking.DepositStatus = DepositStatus.PendingCollection;
+            booking.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            await _notifications.NotifyAsync(booking.RenterId,
+                $"تم قبول الحجز رقم {booking.Id}. مبلغ التأمين {booking.EscrowDepositAmount:N2} ج.م مستحق نقداً عند التسليم ولم يُحصَّل بعد.",
                 "deposit", $"/Bookings/MyBookings");
         }
 
