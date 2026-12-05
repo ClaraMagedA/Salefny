@@ -98,13 +98,13 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ## 3. Team Members
 
-| # | Name | Role |
-|---|---|---|
-| 1 | Clara Maged Abdalla Makary | Project Manager & UI/UX Designer |
-| 2 | Mai Ashraf Abdallah Hassan | Backend Developer |
-| 3 | Nourhan Ramadan Hassan Hamshary | Frontend Developer & UI/UX Designer |
-| 4 | Shorouk Hany Mostafa Mohamed | Database Designer |
-| 5 | Rovana Sameh Sami Sorour | QA / Tester |
+| # | Name |
+|---|---|
+| 1 | Clara Maged Abdalla Makary |
+| 2 | Mai Ashraf Abdallah Hassan |
+| 3 | Nourhan Ramadan Hassan Hamshary |
+| 4 | Shorouk Hany Mostafa Mohamed |
+| 5 | Rovana Sameh Sami Sorour |
 
 ---
 
