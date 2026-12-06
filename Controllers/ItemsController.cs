@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -42,11 +43,11 @@ namespace Salefny.Controllers
             model ??= new ItemSearchViewModel();
             model.Keyword ??= string.Empty;
             model.City ??= string.Empty;
+
             var sortKey = string.IsNullOrWhiteSpace(model.Sort)
                 ? "newest"
                 : model.Sort.Trim().ToLowerInvariant();
-            // Keep the canonical values used by the sort dropdown so the selected
-            // option survives a postback.
+
             model.Sort = sortKey switch
             {
                 "priceasc" => "priceAsc",
@@ -54,15 +55,14 @@ namespace Salefny.Controllers
                 "rating" => "rating",
                 _ => "newest"
             };
+
             model.Page = Math.Max(1, model.Page);
             model.PageSize = 12;
 
-            // Only approved, published listings are searchable in the public souq.
             var approvedItems = _context.Items
                 .AsNoTracking()
                 .Where(i => i.IsActive && i.ApprovalStatus == ListingApprovalStatus.Approved);
 
-            // Cities come from the catalogue itself, never from a hardcoded list.
             model.Cities = await approvedItems
                 .Where(i => !string.IsNullOrWhiteSpace(i.City))
                 .Select(i => i.City)
@@ -81,6 +81,7 @@ namespace Salefny.Controllers
                 .Include(i => i.Owner);
 
             var keyword = model.Keyword.Trim();
+
             if (!string.IsNullOrEmpty(keyword))
             {
                 query = query.Where(i => i.Title.Contains(keyword)
@@ -104,21 +105,26 @@ namespace Salefny.Controllers
                 case "priceAsc":
                     query = query.OrderBy(i => i.PricePerDay).ThenByDescending(i => i.CreatedAt);
                     break;
+
                 case "priceDesc":
                     query = query.OrderByDescending(i => i.PricePerDay).ThenByDescending(i => i.CreatedAt);
                     break;
+
                 case "rating":
                     query = query.OrderByDescending(i => i.Owner.TrustRating).ThenByDescending(i => i.CreatedAt);
                     break;
+
                 default:
                     query = query.OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id);
                     break;
             }
 
             model.TotalCount = await query.CountAsync();
+
             model.TotalPages = model.TotalCount == 0
                 ? 0
                 : (int)Math.Ceiling(model.TotalCount / (double)model.PageSize);
+
             if (model.TotalPages > 0 && model.Page > model.TotalPages)
                 model.Page = model.TotalPages;
 
@@ -140,11 +146,12 @@ namespace Salefny.Controllers
 
             if (item == null) return NotFound();
 
-            // Pending or rejected listings are visible only to their owner and admins.
             var canReview = false;
+
             if (User.Identity?.IsAuthenticated == true)
             {
                 var currentUser = await _userManager.GetUserAsync(User);
+
                 if (currentUser != null)
                 {
                     canReview = item.OwnerId == currentUser.Id
@@ -159,27 +166,28 @@ namespace Salefny.Controllers
             var today = DateTime.Today;
             var windows = new List<(DateTime Start, DateTime End, string Source)>();
 
-            if (item != null)
-            {
-                var bookings = await _context.Bookings
-                    .Where(b => b.ItemId == id && b.EndDate >= today
-                                && b.Status != BookingStatus.Cancelled
-                                && b.Status != BookingStatus.Rejected)
-                    .Select(b => new { b.StartDate, b.EndDate })
-                    .ToListAsync();
-                windows.AddRange(bookings.Select(b => (b.StartDate, b.EndDate, "حجز مؤكد")));
+            var bookings = await _context.Bookings
+                .Where(b => b.ItemId == id && b.EndDate >= today
+                            && b.Status != BookingStatus.Cancelled
+                            && b.Status != BookingStatus.Rejected)
+                .Select(b => new { b.StartDate, b.EndDate })
+                .ToListAsync();
 
-                var blocks = await _context.AvailabilityBlocks
-                    .Where(a => a.ItemId == id && a.EndDate >= today)
-                    .Select(a => new { a.StartDate, a.EndDate })
-                    .ToListAsync();
-                windows.AddRange(blocks.Select(a => (a.StartDate, a.EndDate, "حجز من المالك")));
-            }
+            windows.AddRange(bookings.Select(b => (b.StartDate, b.EndDate, "حجز مؤكد")));
+
+            var blocks = await _context.AvailabilityBlocks
+                .Where(a => a.ItemId == id && a.EndDate >= today)
+                .Select(a => new { a.StartDate, a.EndDate })
+                .ToListAsync();
+
+            windows.AddRange(blocks.Select(a => (a.StartDate, a.EndDate, "حجز من المالك")));
 
             var ordered = windows.OrderBy(w => w.Start).ToList();
+
             ViewBag.UnavailableWindows = ordered
                 .Select(w => $"{w.Source}: من {w.Start:dd/MM/yyyy} إلى {w.End:dd/MM/yyyy}")
                 .ToList();
+
             ViewBag.AvailabilityStatus = item.ApprovalStatus == ListingApprovalStatus.Pending
                 ? "قيد مراجعة الإدارة — غير منشور في السوق بعد"
                 : item.ApprovalStatus == ListingApprovalStatus.Rejected
@@ -193,14 +201,12 @@ namespace Salefny.Controllers
                                 : "متاح فوراً";
 
             ViewBag.ItemReviews = await _context.Reviews
-            .AsNoTracking()
-            .Where(r => r.ItemId == id && r.ItemRating != null)
-            .Include(r => r.Reviewer)
-            .OrderByDescending(r => r.CreatedAt)
-            .ToListAsync();
+                .AsNoTracking()
+                .Where(r => r.ItemId == id && r.ItemRating != null)
+                .Include(r => r.Reviewer)
+                .OrderByDescending(r => r.CreatedAt)
+                .ToListAsync();
 
-            // Every showcase card is backed by a database row; the null case only
-            // keeps a stale link from crashing the page.
             return View(item);
         }
 
@@ -221,7 +227,7 @@ namespace Salefny.Controllers
         [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Item item, List<IFormFile> angleImages)
+        public async Task<IActionResult> Create(Item item)
         {
             if (!await CanCreateListingsAsync())
             {
@@ -229,38 +235,38 @@ namespace Salefny.Controllers
                 return RedirectToAction("OwnerRequest", "Account");
             }
 
-
             ViewBag.Categories = await _context.Categories.ToListAsync();
 
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Challenge();
 
+            item.Id = 0;
             item.OwnerId = userId;
-            // The item stays off the market until an admin verifies the product
-            // itself, its six clear photos, its condition and its quality.
             item.IsActive = false;
             item.ApprovalStatus = ListingApprovalStatus.Pending;
+            item.PhysicallyVerified = false;
+            item.HasSixClearPhotos = false;
+            item.IsUndamaged = false;
+            item.QualityAccepted = false;
+            item.ReviewedAt = null;
+            item.AdminNote = null;
+            item.CreatedAt = DateTime.UtcNow;
 
-            // Navigation/collection properties are populated by EF, not by the form.
-            // Remove their implicit validation errors before checking ModelState.
             foreach (var key in new[] { "OwnerId", "Owner", "Category", "ItemImages", "AvailabilityBlocks", "Bookings", "Reviews" })
                 ModelState.Remove(key);
 
-            if (angleImages == null || angleImages.Count != 6 || angleImages.Any(f => f == null || f.Length == 0))
+            var uploads = ReadAngleUploads();
+
+            if (uploads.Any(f => f == null))
             {
                 ModelState.AddModelError("", "يرجى رفع 6 صور للفحص سداسي الزوايا قبل النشر.");
             }
-            else if (angleImages.Any(f => Path.GetExtension(f.FileName).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp")))
+            else
             {
-                ModelState.AddModelError("", "صور الفحص يجب أن تكون بصيغة JPG أو PNG أو WebP.");
-            }
-            else if (angleImages.Any(f => f.Length > 5 * 1024 * 1024))
-            {
-                ModelState.AddModelError("", "حجم كل صورة يجب ألا يتجاوز 5 ميجابايت.");
-            }
-            else if (await HasDuplicateImagesAsync(angleImages))
-            {
-                ModelState.AddModelError("", "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
+                var (uploadError, _) = await ImageUploadRules.ValidateSetAsync(uploads);
+
+                if (uploadError != null)
+                    ModelState.AddModelError("", uploadError);
             }
 
             if (!await _context.Categories.AnyAsync(c => c.Id == item.CategoryId))
@@ -271,52 +277,64 @@ namespace Salefny.Controllers
             if (!ModelState.IsValid)
                 return View(item);
 
-            var savedPaths = new List<string>();
-            var folder = Path.Combine(_environment.WebRootPath, "uploads", "items", Guid.NewGuid().ToString("N"));
+            var folderName = Guid.NewGuid().ToString("N");
+            var folder = Path.Combine(_environment.WebRootPath, "uploads", "items", folderName);
+
             Directory.CreateDirectory(folder);
 
             try
             {
-                for (var i = 0; i < 6; i++)
-                {
-                    var file = angleImages[i];
-                    var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-                    if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
-                        extension = ".jpg";
+                item.ItemImages = new List<ItemImage>();
 
-                    var fileName = $"angle-{i + 1}{extension}";
-                    var fullPath = Path.Combine(folder, fileName);
-                    using (var stream = new FileStream(fullPath, FileMode.Create))
+                for (var i = 0; i < ImageUploadRules.AngleCount; i++)
+                {
+                    var file = uploads[i]!;
+                    var fileName = $"angle-{i + 1}{Path.GetExtension(file.FileName).ToLowerInvariant()}";
+
+                    using (var stream = new FileStream(Path.Combine(folder, fileName), FileMode.Create))
                     {
                         await file.CopyToAsync(stream);
                     }
 
-                    savedPaths.Add($"/uploads/items/{Path.GetFileName(folder)}/{fileName}");
+                    item.ItemImages.Add(new ItemImage
+                    {
+                        AngleIndex = i + 1,
+                        ImagePath = $"/uploads/items/{folderName}/{fileName}"
+                    });
                 }
+
+                _context.Items.Add(item);
+                await _context.SaveChangesAsync();
             }
             catch (Exception)
             {
-                if (Directory.Exists(folder)) Directory.Delete(folder, true);
-                ModelState.AddModelError("", "تعذر حفظ الصور. حاول مرة أخرى.");
+                if (Directory.Exists(folder))
+                    Directory.Delete(folder, true);
+
+                ModelState.AddModelError("", "تعذر حفظ الغرض وصوره. حاول مرة أخرى.");
                 return View(item);
             }
 
-            _context.Items.Add(item);
-            await _context.SaveChangesAsync();
-
-            for (var i = 0; i < savedPaths.Count; i++)
-            {
-                _context.ItemImages.Add(new ItemImage
-                {
-                    ItemId = item.Id,
-                    AngleIndex = i + 1,
-                    ImagePath = savedPaths[i]
-                });
-            }
-            await _context.SaveChangesAsync();
-
             TempData["Success"] = "تم إرسال الغرض إلى الإدارة للمراجعة. سيظهر في السوق بعد التأكد من وجود المنتج وجودة الصور الست وحالته.";
             return RedirectToAction("MyListings", "Account");
+        }
+
+        private IFormFile?[] ReadAngleUploads()
+        {
+            var uploads = new IFormFile?[ImageUploadRules.AngleCount];
+
+            if (!Request.HasFormContentType)
+                return uploads;
+
+            for (var i = 0; i < uploads.Length; i++)
+            {
+                var file = Request.Form.Files.GetFile($"angleImage{i + 1}");
+
+                if (file != null && file.Length > 0)
+                    uploads[i] = file;
+            }
+
+            return uploads;
         }
 
         private async Task PopulateEditViewDataAsync(int itemId)
@@ -324,6 +342,7 @@ namespace Salefny.Controllers
             ViewBag.Categories = await _context.Categories
                 .OrderBy(c => c.Id)
                 .ToListAsync();
+
             ViewBag.ExistingImages = await _context.ItemImages
                 .AsNoTracking()
                 .Where(img => img.ItemId == itemId)
@@ -336,26 +355,29 @@ namespace Salefny.Controllers
         public async Task<IActionResult> Edit(int id)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
             var item = await _context.Items
                 .FirstOrDefaultAsync(i => i.Id == id && i.OwnerId == userId);
+
             if (item == null) return NotFound();
 
             await PopulateEditViewDataAsync(id);
             return View(item);
         }
 
+        // Changed the POST action name to avoid duplicate Edit(int id).
         [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, List<IFormFile>? angleImages)
+        public async Task<IActionResult> EditPost(int id)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
             var item = await _context.Items
                 .FirstOrDefaultAsync(i => i.Id == id && i.OwnerId == userId);
+
             if (item == null) return NotFound();
 
-            // Bind only the fields an owner is allowed to change. Approval status,
-            // IsActive, owner and all admin inspection flags stay untouched.
             await TryUpdateModelAsync(
                 item,
                 string.Empty,
@@ -376,7 +398,7 @@ namespace Salefny.Controllers
             if (!ModelState.IsValid)
             {
                 await PopulateEditViewDataAsync(id);
-                return View(item);
+                return View("Edit", item);
             }
 
             var existingImages = await _context.ItemImages
@@ -384,116 +406,85 @@ namespace Salefny.Controllers
                 .OrderBy(img => img.AngleIndex)
                 .ToListAsync();
 
-            // Each of the six angle inputs is optional. When supplied, the new
-            // photo replaces the existing photo for that same angle.
-            var uploads = new IFormFile?[6];
-            if (angleImages != null)
-            {
-                for (var i = 0; i < Math.Min(6, angleImages.Count); i++)
-                {
-                    if (angleImages[i] != null && angleImages[i].Length > 0)
-                        uploads[i] = angleImages[i];
-                }
-            }
+            var uploads = ReadAngleUploads();
 
-            var uploadValidationFailed = false;
-            var uploadHashes = new Dictionary<int, string>();
-            for (var i = 0; i < uploads.Length; i++)
-            {
-                var file = uploads[i];
-                if (file == null) continue;
+            var (uploadError, uploadHashes) = await ImageUploadRules.ValidateSetAsync(uploads);
 
-                if (Path.GetExtension(file.FileName).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp"))
-                {
-                    ModelState.AddModelError("", "الصور يجب أن تكون بصيغة JPG أو PNG أو WebP.");
-                    uploadValidationFailed = true;
-                    break;
-                }
-
-                if (file.Length > 5 * 1024 * 1024)
-                {
-                    ModelState.AddModelError("", "حجم كل صورة يجب ألا يتجاوز 5 ميجابايت.");
-                    uploadValidationFailed = true;
-                    break;
-                }
-
-                var hash = await ComputeFileHashAsync(file);
-                if (uploadHashes.ContainsValue(hash))
-                {
-                    ModelState.AddModelError("", "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
-                    uploadValidationFailed = true;
-                    break;
-                }
-
-                uploadHashes[i + 1] = hash;
-            }
-
-            // Also reject a new photo that duplicates a different angle's existing photo.
-            if (!uploadValidationFailed)
+            if (uploadError == null)
             {
                 foreach (var existing in existingImages)
                 {
-                    if (uploadHashes.ContainsKey(existing.AngleIndex)) continue;
+                    if (uploadHashes.ContainsKey(existing.AngleIndex))
+                        continue;
+
                     var existingHash = await ComputeStoredImageHashAsync(existing.ImagePath);
+
                     if (existingHash != null && uploadHashes.ContainsValue(existingHash))
                     {
-                        ModelState.AddModelError("", "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
-                        uploadValidationFailed = true;
+                        uploadError = "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.";
                         break;
                     }
                 }
             }
 
-            if (uploadValidationFailed)
+            if (uploadError != null)
             {
+                ModelState.AddModelError("", uploadError);
                 await PopulateEditViewDataAsync(id);
-                return View(item);
+                return View("Edit", item);
             }
 
+            string? newFolder = null;
             var savedFiles = new List<(int Angle, string RelativePath)>();
+
             if (uploads.Any(f => f != null))
             {
-                var folder = Path.Combine(_environment.WebRootPath, "uploads", "items", Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(folder);
+                var folderName = Guid.NewGuid().ToString("N");
+                newFolder = Path.Combine(_environment.WebRootPath, "uploads", "items", folderName);
+
+                Directory.CreateDirectory(newFolder);
 
                 try
                 {
                     for (var i = 0; i < uploads.Length; i++)
                     {
                         var file = uploads[i];
-                        if (file == null) continue;
 
-                        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-                        if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
-                            extension = ".jpg";
+                        if (file == null)
+                            continue;
 
-                        var fileName = $"angle-{i + 1}{extension}";
-                        var fullPath = Path.Combine(folder, fileName);
-                        using (var stream = new FileStream(fullPath, FileMode.Create))
+                        var fileName = $"angle-{i + 1}{Path.GetExtension(file.FileName).ToLowerInvariant()}";
+
+                        using (var stream = new FileStream(Path.Combine(newFolder, fileName), FileMode.Create))
                         {
                             await file.CopyToAsync(stream);
                         }
 
-                        savedFiles.Add((i + 1, $"/uploads/items/{Path.GetFileName(folder)}/{fileName}"));
+                        savedFiles.Add((i + 1, $"/uploads/items/{folderName}/{fileName}"));
                     }
                 }
                 catch (Exception)
                 {
-                    if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                    if (Directory.Exists(newFolder))
+                        Directory.Delete(newFolder, true);
+
                     ModelState.AddModelError("", "تعذر حفظ الصور الجديدة. حاول مرة أخرى.");
                     await PopulateEditViewDataAsync(id);
-                    return View(item);
+                    return View("Edit", item);
                 }
             }
 
             var replacedPaths = new List<string>();
+
             foreach (var saved in savedFiles)
             {
                 var existing = existingImages.FirstOrDefault(img => img.AngleIndex == saved.Angle);
+
                 if (existing != null)
                 {
                     if (!string.IsNullOrWhiteSpace(existing.ImagePath))
                         replacedPaths.Add(existing.ImagePath);
+
                     existing.ImagePath = saved.RelativePath;
                 }
                 else
@@ -507,19 +498,52 @@ namespace Salefny.Controllers
                 }
             }
 
-            await _context.SaveChangesAsync();
+            var sentBackForReview = savedFiles.Count > 0
+                && item.ApprovalStatus == ListingApprovalStatus.Approved;
 
-            // Remove the old files only after the database update succeeded.
+            if (sentBackForReview)
+            {
+                item.ApprovalStatus = ListingApprovalStatus.Pending;
+                item.IsActive = false;
+                item.ReviewedAt = null;
+                item.AdminNote = null;
+                item.PhysicallyVerified = false;
+                item.HasSixClearPhotos = false;
+                item.IsUndamaged = false;
+                item.QualityAccepted = false;
+            }
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                if (newFolder != null && Directory.Exists(newFolder))
+                    Directory.Delete(newFolder, true);
+
+                ModelState.AddModelError("", "تعذر حفظ التعديلات. حاول مرة أخرى.");
+                await PopulateEditViewDataAsync(id);
+                return View("Edit", item);
+            }
+
             foreach (var oldPath in replacedPaths)
             {
-                if (!oldPath.StartsWith("/uploads/items/")) continue;
+                if (!oldPath.StartsWith("/uploads/items/"))
+                    continue;
+
                 var fullPath = Path.Combine(
                     _environment.WebRootPath,
                     oldPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-                if (System.IO.File.Exists(fullPath)) System.IO.File.Delete(fullPath);
+
+                if (System.IO.File.Exists(fullPath))
+                    System.IO.File.Delete(fullPath);
             }
 
-            TempData["Success"] = "تم حفظ التعديلات بنجاح.";
+            TempData["Success"] = sentBackForReview
+                ? "تم حفظ التعديلات. بعد تغيير صور الفحص عاد الغرض إلى مراجعة الإدارة ولن يظهر في السوق حتى تتم الموافقة عليه."
+                : "تم حفظ التعديلات بنجاح.";
+
             return RedirectToAction("MyListings", "Account");
         }
 
@@ -528,14 +552,17 @@ namespace Salefny.Controllers
         public async Task<IActionResult> ManageAvailability(int itemId)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
             var item = await _context.Items
                 .FirstOrDefaultAsync(i => i.Id == itemId && i.OwnerId == userId);
+
             if (item == null) return NotFound();
 
             ViewBag.AvailabilityBlocks = await _context.AvailabilityBlocks
                 .Where(a => a.ItemId == itemId)
                 .OrderBy(a => a.StartDate)
                 .ToListAsync();
+
             ViewBag.ActiveBookings = await _context.Bookings
                 .Where(b => b.ItemId == itemId
                     && (b.Status == BookingStatus.Approved || b.Status == BookingStatus.Active))
@@ -551,8 +578,10 @@ namespace Salefny.Controllers
         public async Task<IActionResult> AddBlock(int itemId, DateTime startDate, DateTime endDate, string? reason)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
             var item = await _context.Items
                 .FirstOrDefaultAsync(i => i.Id == itemId && i.OwnerId == userId);
+
             if (item == null) return NotFound();
 
             if (endDate.Date < startDate.Date)
@@ -565,6 +594,7 @@ namespace Salefny.Controllers
                     .Where(a => a.ItemId == itemId)
                     .Select(a => new { a.StartDate, a.EndDate })
                     .ToListAsync();
+
                 var activeBookings = await _context.Bookings
                     .Where(b => b.ItemId == itemId
                         && (b.Status == BookingStatus.Approved || b.Status == BookingStatus.Active))
@@ -589,9 +619,11 @@ namespace Salefny.Controllers
                         EndDate = endDate.Date,
                         IsBooked = false
                     });
+
                     await _context.SaveChangesAsync();
 
                     var note = string.IsNullOrWhiteSpace(reason) ? string.Empty : $" ({reason})";
+
                     TempData["Success"] = $"تمت إضافة فترة التوفر{note} من {startDate:dd/MM/yyyy} إلى {endDate:dd/MM/yyyy}.";
                 }
             }
@@ -605,18 +637,22 @@ namespace Salefny.Controllers
         public async Task<IActionResult> RemoveBlock(int itemId, int blockId)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
             var ownsItem = await _context.Items
                 .AnyAsync(i => i.Id == itemId && i.OwnerId == userId);
+
             if (!ownsItem) return NotFound();
 
             var block = await _context.AvailabilityBlocks
                 .FirstOrDefaultAsync(a => a.Id == blockId && a.ItemId == itemId);
+
             if (block == null) return NotFound();
 
             _context.AvailabilityBlocks.Remove(block);
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "تمت إزالة فترة التوفر.";
+
             return RedirectToAction(nameof(ManageAvailability), new { itemId });
         }
 
@@ -626,7 +662,10 @@ namespace Salefny.Controllers
         public async Task<IActionResult> ToggleActive(int id)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var item = await _context.Items.FirstOrDefaultAsync(i => i.Id == id && i.OwnerId == userId);
+
+            var item = await _context.Items
+                .FirstOrDefaultAsync(i => i.Id == id && i.OwnerId == userId);
+
             if (item == null) return NotFound();
 
             if (item.ApprovalStatus != ListingApprovalStatus.Approved)
@@ -641,6 +680,7 @@ namespace Salefny.Controllers
             TempData["Success"] = item.IsActive
                 ? "تمت إعادة الغرض إلى السوق."
                 : "تم إزالة الغرض من السوق ولن يظهر للمستأجرين.";
+
             return RedirectToAction("MyListings", "Account");
         }
 
@@ -650,7 +690,10 @@ namespace Salefny.Controllers
         public async Task<IActionResult> ResubmitForReview(int id)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var item = await _context.Items.FirstOrDefaultAsync(i => i.Id == id && i.OwnerId == userId);
+
+            var item = await _context.Items
+                .FirstOrDefaultAsync(i => i.Id == id && i.OwnerId == userId);
+
             if (item == null) return NotFound();
 
             if (item.ApprovalStatus != ListingApprovalStatus.Rejected)
@@ -667,9 +710,11 @@ namespace Salefny.Controllers
             item.HasSixClearPhotos = false;
             item.IsUndamaged = false;
             item.QualityAccepted = false;
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "تمت إعادة إرسال الغرض لمراجعة الإدارة.";
+
             return RedirectToAction("MyListings", "Account");
         }
 
@@ -679,9 +724,11 @@ namespace Salefny.Controllers
         public async Task<IActionResult> Delete(int id)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
             var item = await _context.Items
                 .Include(i => i.ItemImages)
                 .FirstOrDefaultAsync(i => i.Id == id && i.OwnerId == userId);
+
             if (item == null) return NotFound();
 
             if (await _context.Bookings.AnyAsync(b => b.ItemId == id))
@@ -690,66 +737,68 @@ namespace Salefny.Controllers
                 return RedirectToAction("MyListings", "Account");
             }
 
-            // Keep the paths before EF removes the tracked image entities.
-            var imagePaths = item.ItemImages?.Select(i => i.ImagePath).ToList() ?? new List<string>();
+            var imagePaths = item.ItemImages?.Select(i => i.ImagePath).ToList()
+                ?? new List<string>();
 
-            _context.FavoriteItems.RemoveRange(_context.FavoriteItems.Where(f => f.ItemId == id));
-            _context.AvailabilityBlocks.RemoveRange(_context.AvailabilityBlocks.Where(a => a.ItemId == id));
-            _context.Reviews.RemoveRange(_context.Reviews.Where(r => r.ItemId == id));
+            _context.FavoriteItems.RemoveRange(
+                _context.FavoriteItems.Where(f => f.ItemId == id));
+
+            _context.AvailabilityBlocks.RemoveRange(
+                _context.AvailabilityBlocks.Where(a => a.ItemId == id));
+
+            _context.Reviews.RemoveRange(
+                _context.Reviews.Where(r => r.ItemId == id));
+
             _context.ItemImages.RemoveRange(item.ItemImages);
             _context.Items.Remove(item);
+
             await _context.SaveChangesAsync();
 
-            // Delete the uploaded image files left behind on disk.
             var folders = new HashSet<string>();
+
             foreach (var path in imagePaths)
             {
-                if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("/uploads/items/")) continue;
+                if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("/uploads/items/"))
+                    continue;
 
-                var fullPath = Path.Combine(_environment.WebRootPath, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-                if (System.IO.File.Exists(fullPath)) System.IO.File.Delete(fullPath);
+                var fullPath = Path.Combine(
+                    _environment.WebRootPath,
+                    path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+
+                if (System.IO.File.Exists(fullPath))
+                    System.IO.File.Delete(fullPath);
 
                 var folder = Path.GetDirectoryName(fullPath);
-                if (!string.IsNullOrEmpty(folder)) folders.Add(folder);
+
+                if (!string.IsNullOrEmpty(folder))
+                    folders.Add(folder);
             }
+
             foreach (var folder in folders)
             {
-                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                if (Directory.Exists(folder))
+                    Directory.Delete(folder, true);
             }
 
             TempData["Success"] = "تم حذف الغرض نهائياً.";
+
             return RedirectToAction("MyListings", "Account");
-        }
-
-        private static async Task<bool> HasDuplicateImagesAsync(IEnumerable<IFormFile> images)
-        {
-            var hashes = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var image in images)
-            {
-                var hash = await ComputeFileHashAsync(image);
-                if (!hashes.Add(hash)) return true;
-            }
-            return false;
-        }
-
-        private static async Task<string> ComputeFileHashAsync(IFormFile file)
-        {
-            await using var stream = file.OpenReadStream();
-            return Convert.ToHexString(await SHA256.HashDataAsync(stream));
         }
 
         private async Task<string?> ComputeStoredImageHashAsync(string? imagePath)
         {
-            if (string.IsNullOrWhiteSpace(imagePath) || !imagePath.StartsWith("/uploads/items/"))
+            if (!ImageUploadRules.IsStoredItemPhoto(imagePath))
                 return null;
 
             var fullPath = Path.Combine(
                 _environment.WebRootPath,
                 imagePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
 
-            if (!System.IO.File.Exists(fullPath)) return null;
+            if (!System.IO.File.Exists(fullPath))
+                return null;
 
             await using var stream = System.IO.File.OpenRead(fullPath);
+
             return Convert.ToHexString(await SHA256.HashDataAsync(stream));
         }
     }

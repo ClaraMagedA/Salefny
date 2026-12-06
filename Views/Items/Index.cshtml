@@ -1,7 +1,7 @@
 ﻿@model ItemSearchViewModel
 @{
     ViewData["Title"] = "نتائج البحث في السوق";
-    var fallbackImage = "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80";
+    var fallbackImage = "/images/item-placeholder.svg";
     var hasFilters = !string.IsNullOrWhiteSpace(Model.Keyword)
         || !string.IsNullOrWhiteSpace(Model.City)
         || Model.CategoryId.HasValue
@@ -106,7 +106,7 @@ else
                 <div class="item-card bg-white border rounded-4 h-100 d-flex flex-column">
                     <div class="card-img-wrapper">
                         <span class="location-badge"><i class="fa-solid fa-location-dot ms-1"></i> @item.City</span>
-                        <a asp-action="Details" asp-route-id="@item.Id"><img src="@image" alt="@item.Title" class="w-100" style="height:180px;object-fit:cover;"></a>
+                        <a asp-action="Details" asp-route-id="@item.Id"><img src="@image" alt="@item.Title" class="w-100" style="height:180px;object-fit:cover;" onerror="this.onerror=null;this.src='@fallbackImage';"></a>
                     </div>
                     <div class="p-3 d-flex flex-column flex-grow-1">
                         <span class="text-success small fw-bold">@item.Category?.Name</span>

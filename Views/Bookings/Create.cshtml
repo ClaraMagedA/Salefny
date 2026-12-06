@@ -4,7 +4,7 @@
     ViewData["Title"] = "حجز الغرض والدفع الآمن";
 
     var image = Model.ItemImages?.OrderBy(i => i.AngleIndex).FirstOrDefault()?.ImagePath
-                ?? "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=100&q=80";
+                  ?? "/images/item-placeholder.svg";
 
     var startRaw = ViewBag.StartDate as string ?? DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
     var endRaw = ViewBag.EndDate as string ?? DateTime.Today.AddDays(3).ToString("yyyy-MM-dd");
@@ -138,7 +138,7 @@
 
             <!-- Item Header -->
             <div class="d-flex align-items-center gap-3 bg-light p-3 rounded-3 mb-4">
-                <img src="@image" class="rounded" alt="@Model.Title" style="width: 70px; height: 70px; object-fit: cover;">
+                <img src="@image" class="rounded" alt="@Model.Title" style="width: 70px; height: 70px; object-fit: cover;" onerror="this.onerror=null;this.src='/images/item-placeholder.svg';">
                 <div>
                     <span class="badge bg-success mb-1">@Model.Category?.Name</span>
                     <h6 class="fw-bold mb-1">@Model.Title</h6>

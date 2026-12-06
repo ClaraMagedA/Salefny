@@ -964,6 +964,19 @@ namespace Salefny.Controllers
                 return RedirectToAction(nameof(ListingReviews));
             }
 
+            // The checkbox is not enough: the listing must really have one photo for each of the six angles.
+            var storedAngles = await _context.ItemImages
+                .Where(img => img.ItemId == id && img.AngleIndex >= 1 && img.AngleIndex <= 6)
+                .Select(img => img.AngleIndex)
+                .Distinct()
+                .CountAsync();
+            if (storedAngles != 6)
+            {
+                TempData["AdminError"] = "لا يمكن الموافقة: الغرض لا يحتوي على صورة لكل زاوية من الزوايا الست.";
+                return RedirectToAction(nameof(ListingReviews));
+            }
+
+
             item.ApprovalStatus = ListingApprovalStatus.Approved;
             item.IsActive = true;
             item.ReviewedAt = DateTime.UtcNow;
