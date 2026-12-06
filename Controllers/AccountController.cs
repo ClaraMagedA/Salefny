@@ -564,34 +564,21 @@ namespace SalefnyMVC.Controllers
                     ModelState.AddModelError(nameof(model.AvailableTo), "تاريخ نهاية التوفر يجب أن يكون بعد تاريخ البداية.");
             }
 
-            if (model.AngleImages == null || model.AngleImages.Count != 6 ||
+            if (model.AngleImages == null || model.AngleImages.Count != ImageUploadRules.AngleCount ||
                 model.AngleImages.Any(f => f == null || f.Length == 0))
             {
                 ModelState.AddModelError(nameof(model.AngleImages), "يرجى رفع 6 صور واضحة للمنتج من الزوايا الست.");
             }
-            else if (model.AngleImages.Any(f => Path.GetExtension(f.FileName).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp")))
-            {
-                ModelState.AddModelError(nameof(model.AngleImages), "صور المنتج يجب أن تكون بصيغة JPG أو PNG أو WebP.");
-            }
-            else if (model.AngleImages.Any(f => f.Length > 5 * 1024 * 1024))
-            {
-                ModelState.AddModelError(nameof(model.AngleImages), "حجم كل صورة يجب ألا يتجاوز 5 ميجابايت.");
-            }
+
             else
             {
-                // Six angles must be six actual views, not one photo uploaded six times.
-                var hashes = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var image in model.AngleImages!)
-                {
-                    await using var stream = image.OpenReadStream();
-                    var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
-                    if (!hashes.Add(hash))
-                    {
-                        ModelState.AddModelError(nameof(model.AngleImages), "يجب أن تكون الصور الست لزوايا مختلفة فعلية. لا يمكن استخدام الصورة نفسها لأكثر من زاوية.");
-                        break;
-                    }
-                }
+                // Same rules as every other six-angle upload: type, size, real image content, no duplicates.
+                var (uploadError, _) = await ImageUploadRules.ValidateSetAsync(model.AngleImages);
+                if (uploadError != null)
+                    ModelState.AddModelError(nameof(model.AngleImages), uploadError);
             }
+
+        
 
             if (!ModelState.IsValid)
                 return View(model);
@@ -640,9 +627,18 @@ namespace SalefnyMVC.Controllers
                 }).ToList()
             };
 
-            _context.OwnerRequests.Add(request);
-            await _context.SaveChangesAsync();
+            try
+            {
+               _context.OwnerRequests.Add(request);
+               await _context.SaveChangesAsync();
+            }
+            catch (Exception)
+            {
+              if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                   ModelState.AddModelError("", "تعذر حفظ الطلب. حاول مرة أخرى.");
+                   return View(model);
 
+             }
             TempData["VerificationSuccess"] = "تم إرسال المنتج مع الصور الست إلى الإدارة. ستراجعه قبل تفعيل صلاحية المالك ونشره في السوق.";
             return RedirectToAction(nameof(OwnerRequest));
         }

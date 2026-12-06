@@ -113,9 +113,16 @@ namespace Salefny.Controllers
             }
 
 
-            if (inspectionPhotos == null || inspectionPhotos.Count < 6 || inspectionPhotos.Any(f => f == null || f.Length == 0))
+            if (inspectionPhotos == null || inspectionPhotos.Count != ImageUploadRules.AngleCount || inspectionPhotos.Any(f => f == null || f.Length == 0))
             {
                 TempData["Error"] = "يرجى إرفاق صور للزوايا الست جميعها قبل الاعتماد.";
+                return RedirectToAction("InspectionStudio", new { bookingId, mode = damageReported ? "damage" : "return" });
+            }
+
+            var (photoError, _) = await ImageUploadRules.ValidateSetAsync(inspectionPhotos);
+            if (photoError != null)
+            {
+                TempData["Error"] = photoError;
                 return RedirectToAction("InspectionStudio", new { bookingId, mode = damageReported ? "damage" : "return" });
             }
 
@@ -125,39 +132,40 @@ namespace Salefny.Controllers
                 return RedirectToAction("InspectionStudio", new { bookingId, mode = "damage" });
             }
 
-            var folderRelative = $"/uploads/inspections/{bookingId}/{(stage == InspectionStage.ReturnByRenter ? "return" : "receipt")}";
+            var stageFolder = stage == InspectionStage.ReturnByRenter ? "return" : "receipt";
+            // Each submission gets its own folder. The previous photos stay untouched until the new ones
+            var folderRelative = $"/uploads/inspections/{bookingId}/{stageFolder}/{Guid.NewGuid():N}";
             var folderFull = Path.Combine(_environment.WebRootPath,
                 folderRelative.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
 
-            // Replace any earlier inspection for this stage so only the latest photos count.
+
             var existingInspection = booking.Inspections.FirstOrDefault(i => i.Stage == stage);
-            if (existingInspection != null && !string.IsNullOrWhiteSpace(existingInspection.PhotoPaths))
-            {
-                foreach (var oldPath in existingInspection.PhotoPaths.Split(',', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var oldFull = Path.Combine(_environment.WebRootPath,
-                        oldPath.Trim().TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-                    if (System.IO.File.Exists(oldFull)) System.IO.File.Delete(oldFull);
-                }
-            }
+            var oldPhotoPaths = existingInspection?.PhotoPaths ?
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList() ?? new List<string>();
 
             Directory.CreateDirectory(folderFull);
             var savedPaths = new List<string>();
-            for (var i = 0; i < 6; i++)
+            try
             {
-                var file = inspectionPhotos[i];
-                var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-                if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp")) extension = ".jpg";
-
-                var fileName = $"angle-{i + 1}{extension}";
-                var relativePath = $"{folderRelative}/{fileName}";
-                var fullPath = Path.Combine(folderFull, fileName);
-                using (var stream = new FileStream(fullPath, FileMode.Create))
+                for (var i = 0; i < ImageUploadRules.AngleCount; i++)
                 {
-                    await file.CopyToAsync(stream);
+                    var file = inspectionPhotos[i];
+                    var fileName = $"angle-{i + 1}{Path.GetExtension(file.FileName).ToLowerInvariant()}";
+                    using (var stream = new FileStream(Path.Combine(folderFull, fileName), FileMode.Create))
+                    {
+                        await file.CopyToAsync(stream);
+                    }
+                    savedPaths.Add($"{folderRelative}/{fileName}");
                 }
-                savedPaths.Add(relativePath);
             }
+            catch (Exception)
+            {
+                if (Directory.Exists(folderFull)) Directory.Delete(folderFull, true);
+                TempData["Error"] = "تعذر حفظ صور الفحص. حاول مرة أخرى.";
+                return RedirectToAction("InspectionStudio", new { bookingId, mode = damageReported ? "damage" : "return" });
+            }
+
 
             var photoPaths = string.Join(',', savedPaths);
             if (existingInspection == null)
@@ -190,7 +198,27 @@ namespace Salefny.Controllers
                 dispute.IsResolved = false;
             }
 
-            if (damageReported)
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                if (Directory.Exists(folderFull)) Directory.Delete(folderFull, true);
+                TempData["Error"] = "تعذر حفظ فحص الصور. حاول مرة أخرى.";
+                return RedirectToAction("InspectionStudio", new { bookingId, mode = damageReported ? "damage" : "return" });
+            }
+            // The new photos are safely stored; now remove the ones they replaced.
+            foreach (var oldPath in oldPhotoPaths)
+            {
+                if (!oldPath.StartsWith("/uploads/inspections/", StringComparison.Ordinal)) continue;
+                var oldFull = Path.Combine(_environment.WebRootPath,
+                    oldPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                if (System.IO.File.Exists(oldFull)) System.IO.File.Delete(oldFull);
+            }
+
+
+                if (damageReported)
             {
                 // Any confirmed damage opens a dispute; the deposit is frozen until an admin rules on it.
                 booking.Status = BookingStatus.Disputed;

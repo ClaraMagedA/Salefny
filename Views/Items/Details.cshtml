@@ -11,10 +11,11 @@
     var price = isDemo ? 450m : Model.PricePerDay;
     var deposit = isDemo ? 3000m : Model.SecurityDeposit;
     var description = isDemo ? "كاميرا احترافية بحالة ممتازة." : Model.Description;
+    var placeholderImage = "/images/item-placeholder.svg";
     var mainImage = isDemo
-        ? "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80"
+        ? placeholderImage           
         : (Model.ItemImages?.OrderBy(i => i.AngleIndex).FirstOrDefault()?.ImagePath
-           ?? "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80");
+          ?? placeholderImage); 
 
     var uploaded = Model?.ItemImages?.OrderBy(i => i.AngleIndex).ToList() ?? new List<ItemImage>();
     var angleNames = new[]
@@ -58,11 +59,10 @@
     var feePerDay = BusinessRules.ServiceFee(price);
     var availableNow = availabilityStatus.StartsWith("متاح");
 }
-
 <div class="bg-white p-4 p-md-5 rounded-4 shadow-sm">
     <div class="row g-4">
         <div class="col-md-6">
-            <img src="@mainImage" class="img-fluid rounded-4 shadow-sm w-100" style="max-height: 380px; object-fit: cover;" alt="@title">
+             <img src="@mainImage" class="img-fluid rounded-4 shadow-sm w-100" style="max-height: 380px; object-fit: cover;" alt="@title" onerror="this.onerror=null;this.src='@placeholderImage';">
         </div>
         <div class="col-md-6">
             <span class="badge bg-success mb-2">@category</span>
