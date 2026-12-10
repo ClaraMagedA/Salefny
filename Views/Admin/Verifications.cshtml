@@ -70,6 +70,13 @@
                         <div class="col-md-5 col-lg-3">
                             <span class="small text-muted d-block">الاسم على المستند</span>
                             <strong class="small">@verification.DocumentHolderName</strong>
+                            @if (verification.NameReviewRequired)
+                            {
+                                <span class="badge bg-warning text-dark d-block mt-1" style="white-space:normal;">
+                                    <i class="fa-solid fa-triangle-exclamation ms-1"></i>
+                                    اسم الملف الشخصي بحروف مختلفة عن المستند — يلزم مراجعة بشرية
+                                </span>
+                            }
                         </div>
                         <div class="col-md-6 col-lg-2">
                             <span class="small text-muted d-block">تاريخ الانتهاء</span>
@@ -102,6 +109,22 @@
                             {
                                 <div class="bg-light rounded border d-grid place-items-center" style="height:120px;">
                                     <span class="text-muted small">لا توجد صورة للمستند</span>
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="fw-bold small mb-2"><i class="fa-solid fa-id-card ms-1"></i> ظهر المستند</h6>
+                            @if (!string.IsNullOrWhiteSpace(verification.BackIdImagePath))
+                            {
+                                <a href="@verification.BackIdImagePath" target="_blank">
+                                    <img src="@verification.BackIdImagePath" alt="ظهر المستند" class="img-fluid rounded border" style="max-height:180px;object-fit:contain;">
+                                </a>
+                                <div class="small text-muted mt-1 text-break" dir="ltr">@verification.BackIdImagePath</div>
+                            }
+                            else
+                            {
+                                <div class="bg-light rounded border d-grid place-items-center" style="height:120px;">
+                                    <span class="text-muted small">لا توجد صورة لظهر المستند</span>
                                 </div>
                             }
                         </div>

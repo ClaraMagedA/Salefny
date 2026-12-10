@@ -37,6 +37,14 @@ namespace SalefnyMVC.Models.Entities
         [Required]
         public string FrontIdImagePath { get; set; }
 
+        // The back of the card, where the expiry date is printed. Optional: a single photo
+        // holding both sides is accepted, and older rows have no back image.
+        public string? BackIdImagePath { get; set; }
+
+        // Set when the read name could not be compared automatically (the profile name is in
+        // Latin letters and the card in Arabic), so an admin has to look at the card.
+        public bool NameReviewRequired { get; set; }
+
         [Required]
         public string SelfieImagePath { get; set; }
 

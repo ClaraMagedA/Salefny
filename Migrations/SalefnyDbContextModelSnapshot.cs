@@ -643,6 +643,9 @@ namespace SalefnyMVC.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("BackIdImagePath")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("DocumentHolderName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -656,6 +659,9 @@ namespace SalefnyMVC.Migrations
                     b.Property<string>("FrontIdImagePath")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("NameReviewRequired")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("NationalIdExpiryDate")
                         .HasColumnType("datetime2");

@@ -14,8 +14,12 @@ namespace SalefnyMVC.Models.ViewModels
         public string DocumentType { get; set; } = "NationalId";
 
         [Required(ErrorMessage = "يرجى التقاط صورة واضحة للمستند.")]
-        [Display(Name = "صورة المستند")]
+        [Display(Name = "صورة الوجه الأمامي للمستند")]
         public IFormFile? DocumentImage { get; set; }
+
+        // The expiry date is printed on the back of a national ID, so the flow asks for it.
+        [Display(Name = "صورة الوجه الخلفي للمستند")]
+        public IFormFile? DocumentImageBack { get; set; }
 
         [Required(ErrorMessage = "لم يتم التعرف على رقم المستند من الصورة.")]
         [Display(Name = "رقم المستند المقروء من الصورة")]

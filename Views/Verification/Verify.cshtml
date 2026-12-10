@@ -16,7 +16,7 @@
     }
     <div class="mb-4">
         <h4 class="fw-bold mb-1"><i class="fa-solid fa-id-card text-success ms-2"></i> توثيق الهوية الوطنية (eKYC)</h4>
-        <p class="text-muted small mb-0">افتح الكاميرا والتقط صورة واضحة للبطاقة أو الجواز. سيتم قراءة الرقم وتاريخ الانتهاء والاسم من الصورة، ثم التحقق من مطابقة الاسم لاسم ملفك الشخصي.</p>
+        <p class="text-muted small mb-0">صوّر بطاقة الرقم القومي من الوش ومن الضهر. الرقم القومي والاسم مطبوعين على الوش، وتاريخ الانتهاء على الضهر، وسيتم قراءتهم من الصور ثم التحقق من مطابقة الاسم لاسم ملفك الشخصي.</p>
         <div class="alert alert-warning small py-2 px-3 mt-3 mb-0">
             <i class="fa-solid fa-clock ms-1"></i> بعد تأكيد رمز التحقق تُرسل الهوية <strong>قيد مراجعة الإدارة</strong>، ولا يُفعّل شعار التوثيق إلا بعد اعتمادها.
         </div>
@@ -42,36 +42,58 @@
                     <span asp-validation-for="DocumentType" class="text-danger small"></span>
                 </div>
 
-                <div class="border rounded-3 p-3 bg-light">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-camera ms-2"></i> التقاط صورة المستند</h6>
+                <div class="border rounded-3 p-3 bg-light mb-3" data-capture="front">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-id-card ms-2"></i> الوجه الأمامي للبطاقة</h6>
                         <div class="d-flex gap-2 flex-wrap">
-                            <button type="button" id="startCamera" class="btn btn-outline-primary btn-sm">
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-role="start">
                                 <i class="fa-solid fa-video ms-1"></i> فتح الكاميرا
                             </button>
-                            <button type="button" id="capturePhoto" class="btn btn-emerald btn-sm" disabled>
-                                <i class="fa-solid fa-camera-retro ms-1"></i> التقاط الصورة
+                            <button type="button" class="btn btn-emerald btn-sm" data-role="capture" disabled>
+                                <i class="fa-solid fa-camera-retro ms-1"></i> التقاط
                             </button>
-                            <button type="button" id="retakePhoto" class="btn btn-outline-secondary btn-sm d-none">
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-role="retake">
                                 <i class="fa-solid fa-rotate-right ms-1"></i> إعادة التقاط
                             </button>
                         </div>
                     </div>
+                    <p class="text-muted small mb-2">فيه الرقم القومي والاسم.</p>
+                    <video data-role="video" class="w-100 rounded d-none" autoplay playsinline muted style="max-height:280px;object-fit:contain;background:#000;"></video>
+                    <canvas data-role="canvas" class="d-none"></canvas>
+                    <img data-role="preview" class="img-fluid rounded border mt-2 d-none" alt="صورة الوجه الأمامي" style="max-height:260px;object-fit:contain;" />
+                    <label asp-for="DocumentImage" class="form-label small fw-bold mb-1 mt-3"></label>
+                    <input asp-for="DocumentImage" class="form-control form-control-sm" accept="image/*" capture="environment" data-role="input">
+                    <span asp-validation-for="DocumentImage" class="text-danger small"></span>
+                    <p class="small mb-0 mt-1" data-role="status"></p>
+                </div>
 
-                    <video id="documentVideo" class="w-100 rounded d-none" autoplay playsinline muted style="max-height:320px;object-fit:contain;background:#000;"></video>
-                    <canvas id="documentCanvas" class="d-none"></canvas>
-                    <img id="documentPreview" class="img-fluid rounded border mt-2 d-none" alt="صورة المستند الملتقطة" style="max-height:320px;object-fit:contain;" />
-
-                    <div class="mt-3">
-                        <label asp-for="DocumentImage" class="form-label small fw-bold mb-1"></label>
-                        <input asp-for="DocumentImage" id="documentFile" class="form-control form-control-sm" accept="image/*" capture="environment">
-                        <span asp-validation-for="DocumentImage" class="text-danger small"></span>
-                        <div class="form-text small">إذا لم تعمل الكاميرا، اختر صورة واضحة للمستند من جهازك.</div>
+                <div class="border rounded-3 p-3 bg-light" data-capture="back">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-address-card ms-2"></i> الوجه الخلفي للبطاقة</h6>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-role="start">
+                                <i class="fa-solid fa-video ms-1"></i> فتح الكاميرا
+                            </button>
+                            <button type="button" class="btn btn-emerald btn-sm" data-role="capture" disabled>
+                                <i class="fa-solid fa-camera-retro ms-1"></i> التقاط
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-role="retake">
+                                <i class="fa-solid fa-rotate-right ms-1"></i> إعادة التقاط
+                            </button>
+                        </div>
                     </div>
+                    <p class="text-muted small mb-2">فيه تاريخ الانتهاء.</p>
+                    <video data-role="video" class="w-100 rounded d-none" autoplay playsinline muted style="max-height:280px;object-fit:contain;background:#000;"></video>
+                    <canvas data-role="canvas" class="d-none"></canvas>
+                    <img data-role="preview" class="img-fluid rounded border mt-2 d-none" alt="صورة الوجه الخلفي" style="max-height:260px;object-fit:contain;" />
+                    <label asp-for="DocumentImageBack" class="form-label small fw-bold mb-1 mt-3"></label>
+                    <input asp-for="DocumentImageBack" class="form-control form-control-sm" accept="image/*" capture="environment" data-role="input">
+                    <span asp-validation-for="DocumentImageBack" class="text-danger small"></span>
+                    <p class="small mb-0 mt-1" data-role="status"></p>
+                </div>
 
-                    <div id="cameraStatus" class="alert alert-info small py-2 px-3 mt-3 mb-0">
-                        <i class="fa-solid fa-circle-info ms-1"></i> اضغط «فتح الكاميرا» أو اختر صورة من الجهاز.
-                    </div>
+                <div class="form-text small mt-2">
+                    لو عندك صورة واحدة فيها الوش فوق والضهر تحت، حطها مكان الوجه الأمامي وهنقرأ الاتنين منها.
                 </div>
             </div>
 
@@ -81,7 +103,7 @@
                         <h6 class="fw-bold mb-0"><i class="fa-solid fa-scan ms-2"></i> البيانات المقروءة من الصورة</h6>
                         <button type="button" id="editScan" class="btn btn-warning btn-sm fw-bold"><i class="fa-solid fa-pen ms-1"></i> أدخل البيانات يدوياً</button>
                     </div>
-                    <p class="text-muted small">تُقرأ هذه الحقول تلقائياً. يمكنك تعديلها إذا لم تقرأ الكاميرا بعض البيانات بوضوح.</p>
+                    <p class="text-muted small">تُقرأ هذه الحقول تلقائياً. يمكنك تعديلها إذا لم تُقرأ بعض البيانات بوضوح.</p>
 
                     <div class="mb-3">
                         <label asp-for="DocumentNumber" class="form-label small fw-bold"></label>
@@ -105,6 +127,7 @@
                         <i class="fa-solid fa-user-check ms-1"></i> الاسم المطلوب مطابقته في ملفك الشخصي:
                         <strong>@profileName</strong>
                     </div>
+                    <div id="scanNameNote" class="d-none"></div>
                 </div>
             </div>
         </div>
@@ -123,596 +146,36 @@
             <a asp-controller="Account" asp-action="Profile" class="btn btn-outline-secondary">إلغاء</a>
         </div>
     </form>
+
+    <div id="cameraStatus" class="alert alert-info small py-2 px-3 mt-3 mb-0">
+        <i class="fa-solid fa-circle-info ms-1"></i> ابدأ بصورة الوجه الأمامي، وبعدها صورة الوجه الخلفي.
+    </div>
 </div>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+    <script src="~/js/id-scan.js" asp-append-version="true"></script>
     <script>
         (function () {
-            const video = document.getElementById('documentVideo');
-            const canvas = document.getElementById('documentCanvas');
-            const preview = document.getElementById('documentPreview');
-            const fileInput = document.getElementById('documentFile');
-            const startBtn = document.getElementById('startCamera');
-            const captureBtn = document.getElementById('capturePhoto');
-            const retakeBtn = document.getElementById('retakePhoto');
-            const statusBox = document.getElementById('cameraStatus');
-            const numberInput = document.getElementById('scanNumber');
-            const expiryInput = document.getElementById('scanExpiry');
-            const nameInput = document.getElementById('scanName');
-            const editBtn = document.getElementById('editScan');
-            const submitBtn = document.getElementById('submitVerify');
-            const docRadios = document.querySelectorAll('input[name="DocumentType"]');
-
-            const expectedName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(profileName ?? string.Empty));
-
-            let stream = null;
-            let previewUrl = null;
-            let scanTimer = null;
-            let touched = false;
-
-            function setStatus(message, type) {
-                statusBox.className = 'alert small py-2 px-3 mt-3 mb-0 alert-' + (type || 'info');
-                statusBox.innerHTML = '<i class="fa-solid fa-circle-info ms-1"></i> ' + message;
-            }
-
-            function normalizeDigits(value) {
-                return (value || '')
-                    .replace(/[\u0660-\u0669]/g, c => String.fromCharCode(48 + (c.charCodeAt(0) - 0x0660)))
-                    .replace(/[\u06F0-\u06F9]/g, c => String.fromCharCode(48 + (c.charCodeAt(0) - 0x06F0)));
-            }
-
-            function normalizeName(value) {
-                return normalizeDigits(value || '')
-                    .replace(/[\u0640]/g, '')
-                    .replace(/[\u0622\u0623\u0625]/g, '\u0627')
-                    .replace(/\u0629/g, '\u0647')
-                    .replace(/\s+/g, ' ')
-                    .trim();
-            }
-
-            function pad(value) {
-                return String(value).padStart(2, '0');
-            }
-            // ---------- Image preparation (never downscale; upscale small photos) ----------
-            const MIN_LONG_SIDE = 500;      // below this the card text is not readable at all
-            const MIN_SHARPNESS = 20;       // variance of the Laplacian on a 640px copy (conservative)
-
-            function grayscaleOf(ctx, w, h) {
-                const img = ctx.getImageData(0, 0, w, h);
-                const d = img.data;
-                const gray = new Uint8ClampedArray(w * h);
-                for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-                    gray[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                }
-                return gray;
-            }
-
-            function sharpnessOf(gray, w, h) {
-                // variance of a 4-neighbour Laplacian; low value = blurry
-                let sum = 0, sumSq = 0, n = 0;
-                for (let y = 1; y < h - 1; y++) {
-                    for (let x = 1; x < w - 1; x++) {
-                        const i = y * w + x;
-                        const v = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - w] - gray[i + w];
-                        sum += v; sumSq += v * v; n++;
-                    }
-                }
-                if (!n) return 0;
-                const mean = sum / n;
-                return sumSq / n - mean * mean;
-            }
-
-            function percentileStretch(gray) {
-                const hist = new Uint32Array(256);
-                for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
-                const lowCut = gray.length * 0.02, highCut = gray.length * 0.98;
-                let acc = 0, lo = 0, hi = 255;
-                for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= lowCut) { lo = v; break; } }
-                acc = 0;
-                for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= highCut) { hi = v; break; } }
-                if (hi - lo < 20) { lo = Math.max(0, lo - 10); hi = Math.min(255, hi + 10); }
-                const scale = 255 / Math.max(1, hi - lo);
-                const out = new Uint8ClampedArray(gray.length);
-                for (let i = 0; i < gray.length; i++) out[i] = Math.max(0, Math.min(255, (gray[i] - lo) * scale));
-                return out;
-            }
-
-            function otsuThreshold(gray) {
-                const hist = new Uint32Array(256);
-                for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
-                const total = gray.length;
-                let sumAll = 0;
-                for (let v = 0; v < 256; v++) sumAll += v * hist[v];
-                let sumB = 0, wB = 0, best = 0, threshold = 128;
-                for (let v = 0; v < 256; v++) {
-                    wB += hist[v];
-                    if (!wB) continue;
-                    const wF = total - wB;
-                    if (!wF) break;
-                    sumB += v * hist[v];
-                    const mB = sumB / wB, mF = (sumAll - sumB) / wF;
-                    const between = wB * wF * (mB - mF) * (mB - mF);
-                    if (between > best) { best = between; threshold = v; }
-                }
-                return threshold;
-            }
-
-            function canvasFromGray(gray, w, h, binarize) {
-                const c = document.createElement('canvas');
-                c.width = w; c.height = h;
-                const ctx = c.getContext('2d');
-                const img = ctx.createImageData(w, h);
-                const t = binarize ? otsuThreshold(gray) : 0;
-                for (let i = 0, p = 0; p < gray.length; i += 4, p++) {
-                    const g = binarize ? (gray[p] > t ? 255 : 0) : gray[p];
-                    img.data[i] = img.data[i + 1] = img.data[i + 2] = g;
-                    img.data[i + 3] = 255;
-                }
-                ctx.putImageData(img, 0, 0);
-                return c;
-            }
-
-            const toBlob = canvas => new Promise(r => canvas.toBlob(r, 'image/png'));
-
-            async function preprocessImage(source) {
-                const bitmap = await createImageBitmap(source);
-                const longSide = Math.max(bitmap.width, bitmap.height);
-
-                // Never shrink a normal photo. Upscale small ones towards ~1800px (max 3x);
-                // only cap very large photos so the browser does not run out of memory.
-                let scale = 1;
-                if (longSide < 1800) scale = Math.min(3, 1800 / longSide);
-                else if (longSide > 3200) scale = 3200 / longSide;
-
-                const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
-                const c = document.createElement('canvas');
-                c.width = w; c.height = h;
-                const ctx = c.getContext('2d');
-                ctx.imageSmoothingQuality = 'high';
-                ctx.drawImage(bitmap, 0, 0, w, h);
-
-                // blur check on a 640px-wide copy of the original so it does not depend on the upscale
-                const sw = Math.min(640, bitmap.width), sh = Math.round(bitmap.height * sw / bitmap.width);
-                const sc = document.createElement('canvas');
-                sc.width = sw; sc.height = sh;
-                const sctx = sc.getContext('2d');
-                sctx.drawImage(bitmap, 0, 0, sw, sh);
-                const sharpness = sharpnessOf(grayscaleOf(sctx, sw, sh), sw, sh);
-
-                const stretched = percentileStretch(grayscaleOf(ctx, w, h));
-                return {
-                    longSide: longSide,
-                    sharpness: sharpness,
-                    gray: await toBlob(canvasFromGray(stretched, w, h, false)),
-                    binary: () => toBlob(canvasFromGray(stretched, w, h, true))
-                };
-            }
-
-            // ---------- Egyptian national ID parsing ----------
-            const GOVERNORATES = [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 88];
-
-            function isPlausibleNationalId(id) {
-                if (!/^[23]\d{13}$/.test(id)) return false;
-                const year = (id[0] === '2' ? 1900 : 2000) + parseInt(id.substr(1, 2), 10);
-                const month = parseInt(id.substr(3, 2), 10), day = parseInt(id.substr(5, 2), 10);
-                const born = new Date(year, month - 1, day);
-                if (born.getFullYear() !== year || born.getMonth() !== month - 1 || born.getDate() !== day) return false;
-                if (born > new Date()) return false;
-                return GOVERNORATES.indexOf(parseInt(id.substr(7, 2), 10)) >= 0;
-            }
-
-            // Returns { value, confident } - confident means the 14 digits pass the structure check.
-            function findNationalId(text) {
-                const found = [];
-                (text || '').split(/\r?\n/).concat([(text || '').replace(/\r?\n/g, ' ')]).forEach(line => {
-                    const compact = normalizeDigits(line)
-                        .replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/[Zz]/g, '2')
-                        .replace(/[\s\-.,:]/g, '');
-                    for (let i = 0; i + 14 <= compact.length; i++) {
-                        const candidate = compact.substr(i, 14);
-                        if (/^[23]\d{13}$/.test(candidate)) found.push(candidate);
-                    }
-                });
-                const good = found.find(isPlausibleNationalId);
-                if (good) return { value: good, confident: true };
-                return { value: found[0] || '', confident: false };
-            }
-
-            // Collects every date in the text and returns the latest one: on an ID card the
-            // expiry is later than the birth and issue dates.
-            function parseExpiry(text) {
-                const normalized = normalizeDigits(text);
-                const dates = [];
-                const push = (y, m, d) => {
-                    y = parseInt(y, 10); m = parseInt(m, 10); d = parseInt(d, 10);
-                    if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) dates.push(y + '-' + pad(m) + '-' + pad(d));
-                };
-                let m;
-                const dmy = /(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/g;
-                while ((m = dmy.exec(normalized)) !== null) {
-                    const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
-                    if (a > 12 && b <= 12) push(m[3], b, a);
-                    else if (b > 12 && a <= 12) push(m[3], a, b);
-                    else push(m[3], b, a);
-                }
-                const ymd = /(\d{4})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,2})/g;
-                while ((m = ymd.exec(normalized)) !== null) push(m[1], m[2], m[3]);
-                dates.sort();
-                return dates.length ? dates[dates.length - 1] : '';
-            }
-
-            // ---------- Name: ignore card headers, match against the profile name ----------
-            const CARD_WORDS = ['جمهوريه', 'مصر', 'العربيه', 'بطاقه', 'تحقيق', 'الشخصيه', 'وزاره', 'الداخليه',
-                'الرقم', 'القومي', 'تاريخ', 'الميلاد', 'الانتهاء', 'انتهاء', 'الاصدار', 'الديانه', 'مسلم', 'مسيحي',
-                'الجنسيه', 'الوظيفه', 'الحاله', 'الاجتماعيه', 'محافظه', 'قسم', 'مركز', 'شارع', 'ذكر', 'انثي', 'انثى'];
-
-            function nameTokens(value) {
-                return normalizeName(value).replace(/[^\u0600-\u06FF\s]/g, ' ')
-                    .replace(/[\u064B-\u065F\u0670]/g, '')
-                    .replace(/[\u0649]/g, '\u064A')
-                    .split(/\s+/).filter(t => t.length >= 2);
-            }
-
-            function editDistance(a, b) {
-                const dp = [];
-                for (let i = 0; i <= a.length; i++) { dp[i] = [i]; }
-                for (let j = 1; j <= b.length; j++) dp[0][j] = j;
-                for (let i = 1; i <= a.length; i++)
-                    for (let j = 1; j <= b.length; j++)
-                        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-                return dp[a.length][b.length];
-            }
-
-            function isHeaderToken(token) {
-                return CARD_WORDS.some(w => token === w || (w.length >= 5 && token.length >= 5 && editDistance(token, w) <= 1));
-            }
-
-            // Returns the same token as the profile when it is one letter off (OCR slip), else the token as read.
-            function snapToken(token, expectedTokens) {
-                for (const e of expectedTokens) {
-                    if (token === e) return e;
-                    if (e.length >= 4 && token.length >= 4 && editDistance(token, e) <= 1) return e;
-                }
-                return token;
-            }
-
-            // Returns { value, matched } where value is what was read (with one-letter slips corrected
-            // to the profile spelling) and matched is how many profile tokens were found.
-            function guessName(text) {
-                const expectedTokens = nameTokens(expectedName);
-                const lines = (text || '').split(/\r?\n/).map(l => nameTokens(l)).filter(t => t.length);
-                const read = [];
-                let matched = 0;
-                const seen = new Set();
-                lines.forEach(tokens => {
-                    const clean = tokens.filter(t => !isHeaderToken(t));
-                    if (!clean.length) return;
-                    const snapped = clean.map(t => snapToken(t, expectedTokens));
-                    const hits = snapped.filter(t => expectedTokens.indexOf(t) >= 0);
-                    if (hits.length) {
-                        hits.forEach(t => { if (!seen.has(t)) { seen.add(t); matched++; } });
-                        read.push(snapped.join(' '));
-                    }
-                });
-                if (read.length) return { value: read.join(' '), matched: matched };
-
-                // nothing matched the profile: fall back to the first two non-header Arabic lines
-                const fallback = lines.map(t => t.filter(x => !isHeaderToken(x))).filter(t => t.length >= 2).slice(0, 2);
-                return { value: fallback.map(t => t.join(' ')).join(' '), matched: 0 };
-            }
-
-            function updateSubmitState() {
-                submitBtn.disabled = !(fileInput.files && fileInput.files.length &&
-                    numberInput.value.trim() && expiryInput.value && nameInput.value.trim());
-            }
-
-            function enableManualEdit(message) {
-                [numberInput, expiryInput, nameInput].forEach(input => { input.readOnly = false; });
-                editBtn.textContent = 'التعديل اليدوي مفعّل';
-                editBtn.classList.replace('btn-warning', 'btn-outline-secondary');
-                if (message) setStatus(message, 'warning');
-            }
-
-            function clearScan() {
-                numberInput.value = '';
-                expiryInput.value = '';
-                nameInput.value = '';
-                clearFieldMarks();
-                updateSubmitState();
-            }
-
-            function stopCamera() {
-                if (stream) {
-                    stream.getTracks().forEach(track => track.stop());
-                    stream = null;
-                }
-                video.srcObject = null;
-                video.classList.add('d-none');
-                captureBtn.disabled = true;
-                startBtn.disabled = false;
-            }
-
-            async function startCamera() {
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    setStatus('الكاميرا غير متاحة في هذا المتصفح. اختر صورة من الجهاز.', 'warning');
-                    fileInput.focus();
-                    return;
-                }
-
-                try {
-                    stopCamera();
-                    stream = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: { ideal: 'environment' } },
-                        audio: false
-                    });
-                    video.srcObject = stream;
-                    video.classList.remove('d-none');
-                    await video.play();
-                    captureBtn.disabled = false;
-                    startBtn.disabled = true;
-                    setStatus('الكاميرا مفتوحة. ضع المستند داخل الإطار ثم اضغط «التقاط الصورة».', 'success');
-                } catch (error) {
-                    setStatus('تعذر فتح الكاميرا. اختر صورة واضحة للمستند من جهازك.', 'warning');
-                    fileInput.focus();
-                }
-            }
-
-            async function capturePhoto() {
-                if (!video.videoWidth || !video.videoHeight) {
-                    setStatus('الكاميرا لم تبدأ بعد. حاول مرة أخرى.', 'warning');
-                    return;
-                }
-
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-
-                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-                if (!blob) {
-                    setStatus('تعذر التقاط الصورة. حاول مرة أخرى.', 'danger');
-                    return;
-                }
-
-                const file = new File([blob], 'document.jpg', { type: 'image/jpeg' });
-                const transfer = new DataTransfer();
-                transfer.items.add(file);
-                fileInput.files = transfer.files;
-
-                if (previewUrl) URL.revokeObjectURL(previewUrl);
-                previewUrl = URL.createObjectURL(blob);
-                preview.src = previewUrl;
-                preview.classList.remove('d-none');
-
-                stopCamera();
-                captureBtn.disabled = true;
-                retakeBtn.classList.remove('d-none');
-                updateSubmitState();
-                await scanDocument(blob);
-            }
-
-            function clearScanWatchdog() {
-                if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
-            }
-
-            // Reading a document can hang (slow CDN, heavy photo). After a few seconds the
-            // fields open for manual entry so the form is never stuck at the picture step.
-            function startScanWatchdog() {
-                clearScanWatchdog();
-                scanTimer = setTimeout(function () {
-                    enableManualEdit('القراءة الآلية بتاخد وقت. تقدر تدخل البيانات يدوياً دلوقتي، أو تستنى القراءة تخلص.');
-                }, 20000);
-            }
-
-            // ---------- Field feedback ----------
-            const fieldLabels = [
-                { input: numberInput, name: 'الرقم القومي' },
-                { input: expiryInput, name: 'تاريخ الانتهاء' },
-                { input: nameInput, name: 'الاسم' }
-            ];
-
-            function markField(input, level, text) {
-                input.classList.remove('is-invalid', 'border-warning');
-                let note = input.parentElement.querySelector('.scan-note');
-                if (!level) { if (note) note.remove(); return; }
-                if (level === 'error') input.classList.add('is-invalid'); else input.classList.add('border-warning');
-                if (!note) {
-                    note = document.createElement('div');
-                    note.className = 'scan-note small mt-1';
-                    input.insertAdjacentElement('afterend', note);
-                }
-                note.className = 'scan-note small mt-1 ' + (level === 'error' ? 'text-danger' : 'text-warning');
-                note.textContent = text;
-            }
-
-            function clearFieldMarks() { fieldLabels.forEach(f => markField(f.input, null)); }
-
-            function scrollToFirstProblem() {
-                const first = fieldLabels.find(f => f.input.classList.contains('is-invalid') || f.input.classList.contains('border-warning'));
-                if (first) { first.input.scrollIntoView({ behavior: 'smooth', block: 'center' }); first.input.focus({ preventScroll: true }); }
-            }
-
-            [numberInput, expiryInput, nameInput].forEach(input => input.addEventListener('input', function () {
-                touched = true;
-                markField(input, null);
-            }));
-
-            // ---------- Reading the card ----------
-            const delay = ms => new Promise(r => setTimeout(r, ms));
-
-            function wordConfidence(data, test) {
-                const words = (data && data.words) || [];
-                const scores = words.filter(w => test(w.text || '')).map(w => w.confidence).filter(c => typeof c === 'number');
-                if (!scores.length) return null;
-                return scores.reduce((a, b) => a + b, 0) / scores.length;
-            }
-
-            async function scanDocument(image) {
-                clearScan();
-                clearFieldMarks();
-                touched = false;
-                setStatus('جاري قراءة بيانات المستند من الصورة...', 'info');
-                startScanWatchdog();
-
-                if (!window.Tesseract || !Tesseract.createWorker) {
-                    clearScanWatchdog();
-                    enableManualEdit('المسح الآلي غير متاح حالياً. اضغط «أدخل البيانات يدوياً» وأدخل البيانات الظاهرة على المستند.');
-                    return;
-                }
-
-                let worker = null;
-                try {
-                    setStatus('جاري تجهيز الصورة...', 'info');
-                    const prepared = await preprocessImage(image);
-
-                    // Quality gate: do not spend time reading a photo nobody could read.
-                    if (prepared.longSide < MIN_LONG_SIDE) {
-                        clearScanWatchdog();
-                        setStatus('الصورة صغيرة جداً لقراءة البطاقة. صوّر البطاقة من مسافة أقرب وبإضاءة جيدة، ثم اضغط «إعادة الالتقاط».', 'danger');
-                        return;
-                    }
-                    if (prepared.sharpness < MIN_SHARPNESS) {
-                        clearScanWatchdog();
-                        setStatus('الصورة غير واضحة (مهزوزة أو خارج التركيز). ثبّت الكاميرا وصوّر البطاقة مرة أخرى، ثم اضغط «إعادة الالتقاط».', 'danger');
-                        return;
-                    }
-
-                    // One worker for Arabic (name, and Arabic-Indic digits) and English (Latin digits).
-                    setStatus('جاري تحميل محرك القراءة (أول مرة قد تأخذ وقتاً)...', 'info');
-                    worker = await Tesseract.createWorker(['eng', 'ara']);
-                    await worker.setParameters({ user_defined_dpi: '300' });
-
-                    const result = { number: { value: '', confident: false }, expiry: '', name: { value: '', matched: 0 }, numberConf: null };
-                    let pooledText = '';
-
-                    // sparse text (11) finds scattered fields on a card; single block (6) catches the rest
-                    const passes = [
-                        { label: 'الصورة المحسّنة - قراءة موزعة', psm: '11', binary: false },
-                        { label: 'الصورة المحسّنة - قراءة كتلة', psm: '6', binary: false },
-                        { label: 'نسخة أبيض وأسود', psm: '11', binary: true },
-                        { label: 'نسخة أبيض وأسود', psm: '6', binary: true }
-                    ];
-
-                    let binaryImage = null;
-                    for (let i = 0; i < passes.length; i++) {
-                        const complete = result.number.confident && result.expiry && result.name.matched >= 2;
-                        if (complete) break;
-                        // the black-and-white retry only runs when the first passes did not find everything
-                        const pass = passes[i];
-                        setStatus('جاري القراءة (' + (i + 1) + ' من ' + passes.length + '): ' + pass.label + '...', 'info');
-                        await delay(30); // let the status paint before the heavy call
-
-                        let img = prepared.gray;
-                        if (pass.binary) { if (!binaryImage) binaryImage = await prepared.binary(); img = binaryImage; }
-                        await worker.setParameters({ tessedit_pageseg_mode: pass.psm });
-                        const out = await worker.recognize(img);
-                        const text = (out && out.data && out.data.text) || '';
-                        pooledText += '\n' + text;
-
-                        const num = findNationalId(text);
-                        if (num.value && (!result.number.value || (num.confident && !result.number.confident))) {
-                            result.number = num;
-                            result.numberConf = wordConfidence(out.data, t => /[0-9\u0660-\u0669]{6,}/.test(t));
-                        }
-                        const exp = parseExpiry(text);
-                        if (exp && (!result.expiry || exp > result.expiry)) result.expiry = exp;
-                        const nm = guessName(text);
-                        if (nm.value && (nm.matched > result.name.matched || !result.name.value)) result.name = nm;
-                    }
-
-                    // last chance: the three fields may be split across passes
-                    if (!result.number.confident) {
-                        const n2 = findNationalId(pooledText);
-                        if (n2.value && (n2.confident || !result.number.value)) result.number = n2;
-                    }
-                    if (!result.expiry) result.expiry = parseExpiry(pooledText);
-
-                    clearScanWatchdog();
-                    // do not overwrite what the user already typed while the reading was running
-                    if (!touched) {
-                        numberInput.value = result.number.value;
-                        expiryInput.value = result.expiry;
-                        nameInput.value = result.name.value;
-                    }
-                    updateSubmitState();
-
-                    const problems = [];
-                    if (!numberInput.value) { markField(numberInput, 'error', 'لم نتمكن من قراءة الرقم القومي. اكتبه من البطاقة.'); problems.push('الرقم القومي'); }
-                    else if (!result.number.confident) { markField(numberInput, 'warn', 'القراءة غير مؤكدة (الرقم لا يطابق شكل الرقم القومي). راجعه مع البطاقة.'); problems.push('مراجعة الرقم القومي'); }
-                    else if (result.numberConf !== null && result.numberConf < 60) { markField(numberInput, 'warn', 'قراءة هذا الرقم غير مؤكدة. راجعه مع البطاقة.'); problems.push('مراجعة الرقم القومي'); }
-
-                    if (!expiryInput.value) { markField(expiryInput, 'error', 'لم نتمكن من قراءة تاريخ الانتهاء. اختره من التقويم.'); problems.push('تاريخ الانتهاء'); }
-                    if (!nameInput.value) { markField(nameInput, 'error', 'لم نتمكن من قراءة الاسم. اكتبه كما في الملف الشخصي.'); problems.push('الاسم'); }
-                    else if (result.name.matched < 2) { markField(nameInput, 'warn', 'الاسم المقروء لا يطابق ملفك الشخصي بشكل كافٍ. راجعه وعدّله.'); problems.push('مراجعة الاسم'); }
-
-                    if (!problems.length) {
-                        setStatus('تمت قراءة البيانات من الصورة. راجع الحقول ثم أرسل رمز التحقق.', 'success');
-                    } else {
-                        enableManualEdit('قرأنا جزءاً من البيانات. الحقول المطلوب مراجعتها: ' + problems.join('، ') + '. عدّلها أو أعد التقاط الصورة.');
-                        scrollToFirstProblem();
-                    }
-                } catch (error) {
-                    clearScanWatchdog();
-                    enableManualEdit('تعذرت قراءة الصورة آلياً. أدخل الحقول الثلاثة يدوياً أو أعد التقاط الصورة.');
-                    fieldLabels.forEach(f => { if (!f.input.value) markField(f.input, 'error', 'اكتب ' + f.name + ' من البطاقة.'); });
-                    scrollToFirstProblem();
-                } finally {
-                    if (worker) { try { await worker.terminate(); } catch (e) { } }
-                }
-            }
-
-            function retake() {
-                stopCamera();
-                clearScanWatchdog();
-                fileInput.value = '';
-                if (previewUrl) URL.revokeObjectURL(previewUrl);
-                previewUrl = null;
-                preview.src = '';
-                preview.classList.add('d-none');
-                retakeBtn.classList.add('d-none');
-                clearScan();
-                setStatus('اضغط «فتح الكاميرا» لالتقاط صورة جديدة.', 'info');
-            }
-
-            startBtn.addEventListener('click', startCamera);
-            captureBtn.addEventListener('click', capturePhoto);
-            retakeBtn.addEventListener('click', retake);
-
-            fileInput.addEventListener('change', async function () {
-                if (!fileInput.files || !fileInput.files.length) {
-                    clearScan();
-                    updateSubmitState();
-                    return;
-                }
-
-                const file = fileInput.files[0];
-                if (previewUrl) URL.revokeObjectURL(previewUrl);
-                previewUrl = URL.createObjectURL(file);
-                preview.src = previewUrl;
-                preview.classList.remove('d-none');
-                retakeBtn.classList.remove('d-none');
-                await scanDocument(file);
+            if (!window.IdScan) return;
+            IdScan.attachForm({
+                profileName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(profileName ?? string.Empty))
             });
 
-            editBtn.addEventListener('click', function () {
-                [numberInput, expiryInput, nameInput].forEach(input => { input.readOnly = false; });
-                editBtn.textContent = 'التعديل اليدوي مفعّل';
-                editBtn.classList.replace('btn-warning', 'btn-outline-secondary');
-            });
-
-            [numberInput, expiryInput, nameInput].forEach(input => {
-                input.addEventListener('input', updateSubmitState);
-                input.addEventListener('change', updateSubmitState);
-            });
-
-            docRadios.forEach(radio => {
+            document.querySelectorAll('input[name="DocumentType"]').forEach(function (radio) {
                 radio.addEventListener('change', function () {
-                    retake();
-                    setStatus('تم تغيير نوع المستند. التقط صورة جديدة للنوع المختار.', 'info');
+                    ['scanNumber', 'scanExpiry', 'scanName'].forEach(function (id) {
+                        var input = document.getElementById(id);
+                        if (input) input.value = '';
+                    });
+                    document.querySelectorAll('[data-capture] [data-role="input"]').forEach(function (input) {
+                        input.value = '';
+                    });
+                    document.querySelectorAll('[data-capture] [data-role="preview"]').forEach(function (preview) {
+                        preview.classList.add('d-none');
+                    });
                 });
             });
-
-            updateSubmitState();
         })();
     </script>
 }

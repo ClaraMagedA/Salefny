@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace SalefnyMVC.Services
 {
@@ -64,6 +65,72 @@ namespace SalefnyMVC.Services
             var required = Math.Max(Math.Min(2, profileTokens.Distinct().Count()),
                                     (int)Math.Ceiling(profileTokens.Distinct().Count() / 2.0));
             return matched >= required;
+        }
+
+        /// <summary>What kind of letters a name is written in: arabic, latin, mixed or none.</summary>
+        public static string ScriptOf(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "none";
+            var arabic = value.Any(c => c >= '\u0621' && c <= '\u064A');
+            var latin = value.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'));
+            if (arabic && !latin) return "arabic";
+            if (latin && !arabic) return "latin";
+            return arabic || latin ? "mixed" : "none";
+        }
+
+        public enum NameCheck
+        {
+            /// <summary>The read name contains the profile name's tokens.</summary>
+            Matched,
+            /// <summary>Same script, but the names do not line up.</summary>
+            Mismatch,
+            /// <summary>The profile name is in another script (for example "bella" against an
+            /// Arabic card), so they cannot be compared automatically; an admin reviews it.</summary>
+            DifferentScript,
+            /// <summary>Nothing usable was read from the card.</summary>
+            Unreadable
+        }
+
+        /// <summary>
+        /// Compares the name read from the document with the profile name. A profile name in
+        /// another script is not a failure: the read name is kept and the request is flagged
+        /// for admin review instead of being rejected.
+        /// </summary>
+        public static NameCheck CheckName(string? readName, string? profileName)
+        {
+            var readTokens = TokensOf(readName);
+            var profileTokens = TokensOf(profileName);
+            if (readTokens.Count == 0 || profileTokens.Count == 0) return NameCheck.Unreadable;
+
+            var readScript = ScriptOf(readName);
+            var profileScript = ScriptOf(profileName);
+            if (readScript != "none" && profileScript != "none" && readScript != profileScript)
+                return NameCheck.DifferentScript;
+
+            return NameMatches(readTokens, profileTokens) ? NameCheck.Matched : NameCheck.Mismatch;
+        }
+
+        /// <summary>The tokens of a name after folding away the spelling differences that OCR
+        /// and typing introduce (tatweel, the alef forms, ta marbuta, alef maqsura).</summary>
+        public static List<string> TokensOf(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return new List<string>();
+            var builder = new StringBuilder();
+            foreach (var c in value)
+            {
+                if (c == '\u0640') continue;
+                builder.Append(c switch
+                {
+                    '\u0622' or '\u0623' or '\u0625' => '\u0627',
+                    '\u0629' => '\u0647',
+                    '\u0649' => '\u064A',
+                    _ => c
+                });
+            }
+            return builder.ToString()
+                .Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(t => t.Length >= 2)
+                .ToList();
         }
 
         public static bool HasImageSignature(byte[] header, string extension)

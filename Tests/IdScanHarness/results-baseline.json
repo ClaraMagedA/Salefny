@@ -1,0 +1,223 @@
+[
+  {
+    "file": "front_p1_ar.png",
+    "expect": {
+      "number": "30501150201244",
+      "expiry": null,
+      "name": "نورهان رمضان حسن محمد"
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "فرك الت مع شار ءعالملولاء القاهره",
+      "gate": null
+    },
+    "seconds": 7.9,
+    "pass": false
+  },
+  {
+    "file": "back_p1_ar.png",
+    "expect": {
+      "number": null,
+      "expiry": "2031-04-18",
+      "name": null
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "الجمهوريه المصريه",
+      "gate": null
+    },
+    "seconds": 4.1,
+    "pass": false
+  },
+  {
+    "file": "front_p1_lat.png",
+    "expect": {
+      "number": "30501150201244",
+      "expiry": null,
+      "name": "نورهان رمضان حسن محمد"
+    },
+    "got": {
+      "number": "30501150201244",
+      "numberConfident": true,
+      "expiry": "",
+      "name": "شار جعلاولاء القاهره لوتب تن",
+      "gate": null
+    },
+    "seconds": 5.3,
+    "pass": false
+  },
+  {
+    "file": "back_p1_lat.png",
+    "expect": {
+      "number": null,
+      "expiry": "2031-04-18",
+      "name": null
+    },
+    "got": {
+      "number": "30501150201244",
+      "numberConfident": true,
+      "expiry": "",
+      "name": "سبج جججوج جاجد اه حم اح حت",
+      "gate": null
+    },
+    "seconds": 5,
+    "pass": false
+  },
+  {
+    "file": "photo_front_p1.jpg",
+    "expect": {
+      "number": "30501150201244",
+      "expiry": null,
+      "name": "نورهان رمضان حسن محمد"
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "شيك القلام ارمظان بحسن",
+      "gate": null
+    },
+    "seconds": 4.4,
+    "pass": false
+  },
+  {
+    "file": "photo_back_p1.jpg",
+    "expect": {
+      "number": null,
+      "expiry": "2031-04-18",
+      "name": null
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "الجمهوريه المصريه الجن اللقا هر",
+      "gate": null
+    },
+    "seconds": 2.8,
+    "pass": false
+  },
+  {
+    "file": "front_p2_ar.png",
+    "expect": {
+      "number": "29408150101238",
+      "expiry": null,
+      "name": "مريم عبد الرحمن سيد إبراهيم"
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "اللاغما التلوتا لرحفانسسيد ابرا",
+      "gate": null
+    },
+    "seconds": 7.2,
+    "pass": false
+  },
+  {
+    "file": "back_p2_ar.png",
+    "expect": {
+      "number": null,
+      "expiry": "2029-11-02",
+      "name": null
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "اج بح جح ااا ست افيس وح وجي",
+      "gate": null
+    },
+    "seconds": 5.4,
+    "pass": false
+  },
+  {
+    "file": "front_p2_lat.png",
+    "expect": {
+      "number": "29408150101238",
+      "expiry": null,
+      "name": "مريم عبد الرحمن سيد إبراهيم"
+    },
+    "got": {
+      "number": "29408150101238",
+      "numberConfident": true,
+      "expiry": "",
+      "name": "لرحفانسسيد ابرا شالع والهرم الجيزه",
+      "gate": null
+    },
+    "seconds": 5.3,
+    "pass": false
+  },
+  {
+    "file": "back_p2_lat.png",
+    "expect": {
+      "number": null,
+      "expiry": "2029-11-02",
+      "name": null
+    },
+    "got": {
+      "number": "29408150101238",
+      "numberConfident": true,
+      "expiry": "",
+      "name": "فس وح وجي",
+      "gate": null
+    },
+    "seconds": 5.2,
+    "pass": false
+  },
+  {
+    "file": "photo_front_p2.jpg",
+    "expect": {
+      "number": "29408150101238",
+      "expiry": null,
+      "name": "مريم عبد الرحمن سيد إبراهيم"
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "لرحظن سيد ابرا هد شالعو الهرم الجيزه",
+      "gate": null
+    },
+    "seconds": 4.4,
+    "pass": false
+  },
+  {
+    "file": "photo_back_p2.jpg",
+    "expect": {
+      "number": null,
+      "expiry": "2029-11-02",
+      "name": null
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "الجمهوريه المصريه يخ السئياذ",
+      "gate": null
+    },
+    "seconds": 3.1,
+    "pass": false
+  },
+  {
+    "file": "photo_combined_p1.jpg",
+    "expect": {
+      "number": "30501150201244",
+      "expiry": "2031-04-18",
+      "name": "نورهان رمضان حسن محمد"
+    },
+    "got": {
+      "number": "",
+      "numberConfident": false,
+      "expiry": "",
+      "name": "رمظلانم بحسن شار لعلهنيلا",
+      "gate": null
+    },
+    "seconds": 8.1,
+    "pass": false
+  }
+]
