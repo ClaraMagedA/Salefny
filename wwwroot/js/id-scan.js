@@ -676,7 +676,25 @@
     else if (token.peaks === 2) token.digit = 2;
   }
 
+  // A glyph can come out as two ink shapes when the card's pattern crosses it: the pieces sit
+  // one inside the other in x, the smaller one shorter than the taller. Real neighbouring
+  // digits overlap in x by at most a fifth of their width, so a shape almost entirely inside
+  // a taller neighbour's x-range is a piece of that glyph and is dropped.
+  function dropFragments(shapes) {
+    return shapes.filter(function (shape) {
+      var width = shape.x1 - shape.x0 + 1, height = shape.y1 - shape.y0 + 1;
+      return !shapes.some(function (other) {
+        if (other === shape) return false;
+        var otherHeight = other.y1 - other.y0 + 1;
+        if (otherHeight < height * 1.15) return false;
+        var overlap = Math.min(other.x1, shape.x1) - Math.max(other.x0, shape.x0) + 1;
+        return overlap >= width * 0.9;
+      });
+    });
+  }
+
   function readRow(row, prepared, templates) {
+    row.shapes = dropFragments(row.shapes);
     var heights = row.shapes.map(function (s) { return s.y1 - s.y0 + 1; }).sort(function (a, b) { return a - b; });
     var median = heights[Math.floor(heights.length * 0.75)] || 10;
     var mask = prepared.mask, width = prepared.width;

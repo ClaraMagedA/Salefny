@@ -74,21 +74,25 @@ for (const item of manifest) {
   const dataUrl = 'data:image/' + (item.file.endsWith('.png') ? 'png' : 'jpeg') + ';base64,'
     + fs.readFileSync(path.join(fixtures, item.file)).toString('base64');
   const started = Date.now();
-  const got = await page.evaluate(async (url, useBaseline) => {
+  const got = await page.evaluate(async (url, useBaseline, profile) => {
     const blob = await window.__blob(url);
     if (useBaseline) {
       const r = await window.BaselineScan.readCard(blob, { expectedName: '' });
       return { number: (r.number && r.number.value) || '', numberConfident: !!(r.number && r.number.confident), expiry: r.expiry || '', name: (r.name && r.name.value) || '', gate: r.gate || null };
     }
-    const r = await window.IdScan.readDocument(blob, { expectedName: '', profileName: '' });
-    return { number: r.number.value, numberConfident: r.number.confident, expiry: r.expiry, name: r.name.value, gate: r.gate || null };
-  }, dataUrl, baseline);
+    const r = await window.IdScan.readDocument(blob, { expectedName: profile, profileName: profile });
+    return { number: r.number.value, numberConfident: r.number.confident, expiry: r.expiry, name: r.name.value, gate: r.gate || null, scriptMismatch: !!r.scriptMismatch };
+  }, dataUrl, baseline, item.profile || '');
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
 
   const checks = [];
   if (item.expect.number) checks.push(got.number === item.expect.number);
   if (item.expect.expiry) checks.push(got.expiry === item.expect.expiry);
   if (item.expect.name) checks.push(got.name.includes(item.expect.name.split(' ')[0]));
+  // a Latin profile name against an Arabic card must be accepted and flagged, not rejected
+  if (item.expect.name === null && item.profile && /[a-z]/i.test(item.profile) && item.note !== 'back') {
+    checks.push(got.scriptMismatch === true);
+  }
   const pass = checks.length ? checks.every(Boolean) : null;
   rows.push({ file: item.file, expect: item.expect, got, seconds: Number(seconds), pass });
   console.log([
@@ -97,7 +101,8 @@ for (const item of manifest) {
     `${seconds}s`.padStart(6),
     'num=' + (got.number || '-').padEnd(14),
     'exp=' + (got.expiry || '-').padEnd(10),
-    'name=' + (got.name || '-')
+    'name=' + (got.name || '-'),
+    got.scriptMismatch ? 'review' : ''
   ].join(' '));
 }
 
