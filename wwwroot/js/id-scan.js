@@ -1263,6 +1263,11 @@
 
     async function scan(box, file) {
       var token = ++scanToken;
+      // a new capture of one side replaces what that side filled before
+      if (box.side === 'front') {
+        fields.number.value = '';
+        fields.name.value = '';
+      }
       setSideStatus(box, 'جاري قراءة ' + box.label + '...', 'muted');
       setStatus('جاري قراءة بيانات البطاقة...', 'info');
       startWatchdog();
@@ -1288,10 +1293,13 @@
           return;
         }
 
-        if (result.number.value && (!fields.number.value.trim() || !fields.number.readOnly)) {
-          fields.number.value = result.number.value;
+        // The number and the name are printed on the front of the card and the expiry on the
+        // back, so a capture only fills the fields for its own side, only when they are still
+        // empty, and never overwrites what a previous side or the person already put there.
+        if (box.side === 'front') {
+          if (result.number.value && !fields.number.value.trim()) fields.number.value = result.number.value;
+          if (result.name.value && !fields.name.value.trim()) fields.name.value = result.name.value;
         }
-        if (result.name.value && !fields.name.value.trim()) fields.name.value = result.name.value;
         if (result.expiry && !fields.expiry.value) fields.expiry.value = result.expiry;
 
         var problems = [];
@@ -1318,6 +1326,12 @@
         } else {
           setSideStatus(box, 'تمت القراءة.', 'success');
           setStatus('تمت قراءة البيانات من الصورة. راجع الحقول ثم أرسل رمز التحقق.', 'success');
+          // the other side's note may be out of date now that this one filled the gap
+          boxes.forEach(function (other) {
+            if (other !== box && other.status && other.status.textContent.indexOf('محتاجين') >= 0) {
+              setSideStatus(other, 'تمت القراءة.', 'success');
+            }
+          });
         }
       } catch (error) {
         clearTimeout(watchdog);
