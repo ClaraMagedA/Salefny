@@ -96,37 +96,18 @@ namespace SalefnyMVC.Data
             foreach (var demoItem in demoItems) demoItem.CreatedAt = seedDate;
             builder.Entity<Item>().HasData(demoItems);
 
-            var localItemImages = new Dictionary<int, string>
-            {
-                [103] = "/images/projector-4K.png",
-                [104] = "/images/hiking-backpack.png",
-                [107] = "/images/esspresso-machine.png",
-                [110] = "/images/drone-dji-air3.png",
-                [111] = "/images/mountain-bike.png",
-                [112] = "/images/digital-thermometer.png",
-                [117] = "/images/electric-grill.png",
-                [118] = "/images/steam-cleaner.png"
-            };
-
-            var demoImageUrls = new[]
-            {
-                "1516035069371-29a1b244cc32", "1504280390367-361c6d9f38f4", "1517694712202-14dd9538aa97",
-                "1533090161767-e6ffed986c88", "1583394838336-acd977736f90", "1526170375885-4d8ecf77b99f",
-                "1572569511254-d8f925fe2cbb", "1544244015-0df4b3ffc6b0", "1503602642458-232111445657",
-                "1498049794561-7780e7231661", "1558618666-fcd25c85cd64", "1523275335684-37898b6baf30",
-                "1504148455328-c376907d081c", "1478131143081-80f7f84ca84d", "1517336714731-489689fd1ca8",
-                "1499933374294-4584851497cc", "1555939594-58d7cb561ad1", "1581578731548-c64695cc6952",
-                "1567899378494-47b22a2ae96a", "1481627834876-b7833e8f5570"
-            };
-            builder.Entity<ItemImage>().HasData(demoItems.Select(i => new ItemImage
-            {
-                Id = i.Id,
-                ItemId = i.Id,
-                AngleIndex = 1,
-                ImagePath = localItemImages.TryGetValue(i.Id, out var localPath)
-                    ? localPath
-                    : $"https://images.unsplash.com/photo-{demoImageUrls[i.Id - 101]}?auto=format&fit=crop&w=600&q=80"
-            }).ToArray());
+            // كل غرض تجريبي يملك ست صور محلية متمايزة (زاوية لكل وجه).
+            // الغرض 110 يستخدم ست زوايا حقيقية مولّدة من نفس الصورة، والبقية صور توضيحية.
+            // Item 110's faces are real multi-view renders (PNG); the rest are illustrative JPGs.
+            var trueAngleItemIds = new HashSet<int> { 110 };
+            builder.Entity<ItemImage>().HasData(
+                demoItems.SelectMany(i => Enumerable.Range(1, 6).Select(angle => new ItemImage
+                {
+                    Id = i.Id * 10 + angle,
+                    ItemId = i.Id,
+                    AngleIndex = angle,
+                    ImagePath = $"/images/demo/{i.Id}/angle-{angle}.{(trueAngleItemIds.Contains(i.Id) ? "png" : "jpg")}"
+                })).ToArray());
 
             // Configure decimal precisions for Egyptian Pound (EGP) financial values
             builder.Entity<Item>()

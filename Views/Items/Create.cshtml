@@ -55,7 +55,10 @@
         </div>
 
         <hr class="my-4">
-        <h6 class="fw-bold mb-3"><i class="fa-solid fa-cube ms-1"></i> صور الفحص سداسي الزوايا (6 صور مطلوبة)</h6>
+        <h6 class="fw-bold mb-2"><i class="fa-solid fa-cube ms-1"></i> صور الفحص سداسي الزوايا (6 صور مطلوبة)</h6>
+        <p class="text-muted small mb-3">
+            صوّر الغرض فعلياً من كل زاوية. لن تُقبل الصورة نفسها لأكثر من زاوية؛ الوجوه الستة في عارض المكعب تُبنى من هذه الصور مباشرة.
+        </p>
         <div class="row g-3 mb-4">
             @{
                 var angles = new[]
@@ -73,7 +76,7 @@
                     <div class="border rounded-3 p-3 text-center bg-light">
                         <i class="fa-solid fa-camera fs-3 text-success mb-2"></i>
                         <span class="d-block small fw-bold mb-2">@angle</span>
-                        <input type="file" name="angleImages" class="form-control form-control-sm" accept="image/*" required>
+                        <input type="file" name="angleImage@(index)" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" required>
                     </div>
                 </div>
             }

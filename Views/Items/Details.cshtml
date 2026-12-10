@@ -1,4 +1,5 @@
 ﻿@model Item
+@using SalefnyMVC.Services
 @{
     ViewData["Title"] = "تفاصيل الغرض والفحص الفني";
 
@@ -10,45 +11,60 @@
     var price = isDemo ? 450m : Model.PricePerDay;
     var deposit = isDemo ? 3000m : Model.SecurityDeposit;
     var description = isDemo ? "كاميرا احترافية بحالة ممتازة." : Model.Description;
+    var placeholderImage = "/images/item-placeholder.svg";
     var mainImage = isDemo
-        ? "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80"
+        ? placeholderImage           
         : (Model.ItemImages?.OrderBy(i => i.AngleIndex).FirstOrDefault()?.ImagePath
-           ?? "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80");
+          ?? placeholderImage); 
 
     var uploaded = Model?.ItemImages?.OrderBy(i => i.AngleIndex).ToList() ?? new List<ItemImage>();
     var angleNames = new[]
     {
-        "1. الواجهة الأمامية (Front)", "2. الجهة الخلفية (Back)",
-        "3. الجانب الأيسر (Left)", "4. الجانب الأيمن (Right)",
-        "5. الجهة العلوية (Top)", "6. القاعدة والرقم التسلسلي (Bottom)"
+        "الواجهة الأمامية (Front)", "الجهة الخلفية (Back)",
+        "الجانب الأيسر (Left)", "الجانب الأيمن (Right)",
+        "الجهة العلوية (Top)", "القاعدة والرقم التسلسلي (Bottom)"
     };
-    var fallbackImages = new[]
+    var angleShortNames = new[] { "أمامي", "خلفي", "أيسر", "أيمن", "علوي", "سفلي" };
+    var faceKeys = new[] { "front", "back", "left", "right", "top", "bottom" };
+
+    // كل زاوية تُربط بصورتها المرفوعة فقط. لا تُكرَّر أي صورة لملء وجه ناقص.
+    var uploadedByAngle = uploaded
+        .Where(i => i.AngleIndex >= 1 && i.AngleIndex <= 6)
+        .GroupBy(i => i.AngleIndex)
+        .ToDictionary(g => g.Key, g => g.First().ImagePath);
+
+    var hasSeededDemoImages = uploaded.Any(i => i.ImagePath?.StartsWith("/images/demo/", StringComparison.OrdinalIgnoreCase) == true);
+    var isDemoItem = hasSeededDemoImages
+        || Model?.Owner?.Email?.EndsWith("@salefny.local", StringComparison.OrdinalIgnoreCase) == true;
+    var uploadedAngleCount = uploadedByAngle.Count;
+
+    // الأغراض التجريبية تستخدم صوراً توضيحية متعددة، لذا نعرض تسميات محايدة
+    // بدلاً من ادعاء أن كل صورة هي زاوية فحص فعلية لنفس القطعة.
+    var demoShortNames = new[] { "صورة 1", "صورة 2", "صورة 3", "صورة 4", "صورة 5", "صورة 6" };
+    var demoFullNames = new[] { "صورة توضيحية 1", "صورة توضيحية 2", "صورة توضيحية 3", "صورة توضيحية 4", "صورة توضيحية 5", "صورة توضيحية 6" };
+
+    var cubeAngles = Enumerable.Range(1, 6).Select(i =>
     {
-        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=500&q=80",
-        "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=500&q=80",
-        "https://images.unsplash.com/photo-1510127034890-ba27508e9f1c?auto=format&fit=crop&w=500&q=80",
-        "https://images.unsplash.com/photo-1495707902641-75cac588d2e9?auto=format&fit=crop&w=500&q=80",
-        "https://images.unsplash.com/photo-1452780212940-6f5c0d14d848?auto=format&fit=crop&w=500&q=80",
-        "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=500&q=80"
-    };
-    var baseImage = uploaded.FirstOrDefault()?.ImagePath ?? mainImage;
-    var angles = Enumerable.Range(0, 6).Select(i => new
-    {
-        Index = i,
-        Label = angleNames[i],
-        Image = uploaded.Count > i ? uploaded[i].ImagePath : baseImage
+        var uploadedImage = uploadedByAngle.ContainsKey(i) ? uploadedByAngle[i] : null;
+        return new
+        {
+            Angle = i,
+            Face = faceKeys[i - 1],
+            Label = isDemoItem ? demoShortNames[i - 1] : angleShortNames[i - 1],
+            FullLabel = isDemoItem ? demoFullNames[i - 1] : angleNames[i - 1],
+            Image = uploadedImage
+        };
     }).ToList();
 
     var availabilityStatus = ViewBag.AvailabilityStatus as string ?? "متاح";
     var unavailableWindows = ViewBag.UnavailableWindows as List<string> ?? new List<string>();
-    var feePerDay = price * 0.10m;
+    var feePerDay = BusinessRules.ServiceFee(price);
     var availableNow = availabilityStatus.StartsWith("متاح");
 }
-
 <div class="bg-white p-4 p-md-5 rounded-4 shadow-sm">
     <div class="row g-4">
         <div class="col-md-6">
-            <img src="@mainImage" class="img-fluid rounded-4 shadow-sm w-100" style="max-height: 380px; object-fit: cover;" alt="@title">
+             <img src="@mainImage" class="img-fluid rounded-4 shadow-sm w-100" style="max-height: 380px; object-fit: cover;" alt="@title" onerror="this.onerror=null;this.src='@placeholderImage';">
         </div>
         <div class="col-md-6">
             <span class="badge bg-success mb-2">@category</span>
@@ -69,7 +85,7 @@
                     <strong class="fs-4 text-dark">@price.ToString("N0") ج.م</strong>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
-                    <span class="text-muted">رسوم خدمة المنصة (10% من الإيجار / يوم):</span>
+                    <span class="text-muted">رسوم خدمة المنصة (@((int)(BusinessRules.ServiceFeeRate * 100))% من الإيجار / يوم):</span>
                     <strong class="text-dark">@feePerDay.ToString("N0") ج.م</strong>
                 </div>
                 <hr class="my-2">
@@ -113,48 +129,424 @@
     </div>
 
     <style>
-    .angle-card {
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-    .angle-card:hover {
-        transform: translateY(-3px);
-    }
-    .angle-img {
-        width: 100%;
-        height: 150px;
-        object-fit: cover;
-        transition: transform 0.25s ease, filter 0.25s ease;
-    }
-    /* زوايا عرض مختلفة لكل خانة من الستة */
-    .angle-0 { object-position: center center; }
-    .angle-1 { transform: scale(1.08); object-position: center top; filter: brightness(0.96) contrast(1.04); }
-    .angle-2 { transform: scaleX(-1) scale(1.06); object-position: left center; }
-    .angle-3 { transform: scale(1.06); object-position: right center; filter: contrast(1.05); }
-    .angle-4 { transform: scale(1.1); object-position: center 20%; filter: brightness(1.03); }
-    .angle-5 { transform: scale(1.08); object-position: center bottom; filter: brightness(0.94) saturate(0.95); }
-</style>
+        .angle-studio {
+            --cube-size: clamp(145px, 38vw, 245px);
+            border: 1px solid var(--bs-border-color);
+            border-radius: 1rem;
+            padding: clamp(1rem, 2.5vw, 1.75rem);
+            background: var(--bs-body-bg);
+        }
 
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <h5 class="fw-bold mb-0"><i class="fa-solid fa-cube text-success ms-2"></i> الفحص الفني سداسي الزوايا</h5>
-    <span class="badge bg-success"><i class="fa-solid fa-shield-check ms-1"></i> موثّق من المالك</span>
-</div>
-<p class="text-muted small mb-4">
-    صور حقيقية التقطها المالك من ست زوايا قبل النشر. راجعها جيداً قبل اختيار نافذة الحجز — أي ضرر غير موثّق في هذه الصور لا يُحتسب عليك عند الإرجاع.
-</p>
+        .cube-stage {
+            position: relative;
+            min-height: calc(var(--cube-size) * 1.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 1100px;
+            touch-action: none;
+            user-select: none;
+            cursor: grab;
+            border-radius: .85rem;
+            background: radial-gradient(circle at 50% 42%, rgba(25, 135, 84, .13), transparent 66%);
+            outline: none;
+        }
 
-<div class="row g-3">
-    @foreach (var angle in angles)
-    {
-        <div class="col-6 col-md-4 col-lg-2">
-            <div class="border rounded-3 overflow-hidden h-100 shadow-sm angle-card bg-white">
-                <div class="overflow-hidden">
-                    <img src="@angle.Image" class="angle-img angle-@angle.Index" alt="@angle.Label">
+        .cube-stage:focus-visible {
+            box-shadow: 0 0 0 3px rgba(25, 135, 84, .28);
+        }
+
+        .cube-stage.is-dragging {
+            cursor: grabbing;
+        }
+
+        .cube-stage::after {
+            content: "";
+            position: absolute;
+            bottom: 12%;
+            width: calc(var(--cube-size) * .8);
+            height: 14px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, .16);
+            filter: blur(9px);
+            pointer-events: none;
+        }
+
+        .angle-cube {
+            position: relative;
+            width: var(--cube-size);
+            height: var(--cube-size);
+            transform-style: preserve-3d;
+            transform: rotateX(-18deg) rotateY(-32deg);
+            transition: transform .55s cubic-bezier(.22, .8, .28, 1);
+            will-change: transform;
+        }
+
+        .angle-cube.is-auto,
+        .angle-cube.is-dragging {
+            transition: none;
+        }
+
+        .cube-face {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            border: 1px solid rgba(25, 135, 84, .5);
+            border-radius: .35rem;
+            background: var(--bs-secondary-bg);
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, .18);
+            backface-visibility: hidden;
+        }
+
+        .cube-face img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+
+        .cube-face-missing {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: .4rem;
+            padding: 1rem;
+            color: var(--bs-secondary-color);
+            font-size: .78rem;
+            text-align: center;
+        }
+
+        .cube-face-label {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            padding: .3rem .4rem;
+            background: rgba(8, 26, 18, .75);
+            color: #fff;
+            font-size: .74rem;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .cube-face-front  { transform: rotateY(0deg) translateZ(calc(var(--cube-size) / 2)); }
+        .cube-face-back   { transform: rotateY(180deg) translateZ(calc(var(--cube-size) / 2)); }
+        .cube-face-right  { transform: rotateY(90deg) translateZ(calc(var(--cube-size) / 2)); }
+        .cube-face-left   { transform: rotateY(-90deg) translateZ(calc(var(--cube-size) / 2)); }
+        .cube-face-top    { transform: rotateX(90deg) translateZ(calc(var(--cube-size) / 2)); }
+        .cube-face-bottom { transform: rotateX(-90deg) translateZ(calc(var(--cube-size) / 2)); }
+
+        .angle-thumb-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+            gap: .5rem;
+        }
+
+        .angle-thumb {
+            overflow: hidden;
+            padding: 0;
+            border: 1px solid var(--bs-border-color);
+            border-radius: .6rem;
+            background: var(--bs-body-bg);
+            transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+        }
+
+        .angle-thumb:hover,
+        .angle-thumb.is-active {
+            border-color: var(--bs-success);
+            box-shadow: 0 0 0 2px rgba(25, 135, 84, .22);
+            transform: translateY(-2px);
+        }
+
+        .angle-thumb img,
+        .angle-thumb-placeholder {
+            display: flex;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            align-items: center;
+            justify-content: center;
+            object-fit: cover;
+            color: var(--bs-secondary-color);
+            background: var(--bs-secondary-bg);
+        }
+
+        .angle-thumb span {
+            display: block;
+            padding: .3rem .2rem;
+            font-size: .72rem;
+            font-weight: 700;
+        }
+    </style>
+
+    <div class="angle-studio">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold mb-1"><i class="fa-solid fa-cube text-success ms-2"></i> الفحص الفني سداسي الزوايا</h5>
+                <p class="text-muted small mb-0">
+                    مكعب ثلاثي الأبعاد يعرض صورة كل زاوية من زوايا الغرض. اسحب المكعب للدوران أو اضغط على أي وجه أدناه.
+                </p>
+            </div>
+            @if (isDemoItem && Model?.Id == 110)
+            {
+                <span class="badge bg-success"><i class="fa-solid fa-cube ms-1"></i> 6 زوايا حقيقية مولّدة (بيانات تجريبية)</span>
+            }
+            else if (isDemoItem)
+            {
+                <span class="badge bg-info text-dark"><i class="fa-solid fa-images ms-1"></i> 6 صور توضيحية (بيانات تجريبية)</span>
+            }
+            else if (uploadedAngleCount == 6)
+            {
+                <span class="badge bg-success"><i class="fa-solid fa-shield-halved ms-1"></i> 6 / 6 زوايا موثقة</span>
+            }
+            else
+            {
+                <span class="badge bg-warning text-dark"><i class="fa-solid fa-shield-halved ms-1"></i> @uploadedAngleCount / 6 زوايا موثقة</span>
+            }
+        </div>
+
+        @if (!isDemoItem && uploadedAngleCount == 0)
+        {
+            <div class="alert alert-warning small">
+                <i class="fa-solid fa-circle-exclamation ms-1"></i>
+                لم تُرفع أي صورة فحص لهذا الغرض بعد.
+            </div>
+        }
+        else if (!isDemoItem && uploadedAngleCount < 6)
+        {
+            <div class="alert alert-warning small">
+                <i class="fa-solid fa-triangle-exclamation ms-1"></i>
+                تم رفع @uploadedAngleCount من 6 زوايا فقط. الوجوه الناقصة تظهر كإطار فارغ بوضوح، ولا يتم توليد صور بديلة.
+            </div>
+        }
+
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-7">
+                <div class="cube-stage" id="angleCubeStage" tabindex="0" role="group"
+                     aria-label="عارض ثلاثي الأبعاد لصور الغرض الست. اسحب بالفأرة أو استخدم مفاتيح الأسهم للدوران.">
+                    <div class="angle-cube" id="angleCube" style="transform: rotateX(-18deg) rotateY(-32deg);">
+                        @foreach (var angle in cubeAngles)
+                        {
+                            <div class="cube-face cube-face-@(angle.Face)" data-angle="@angle.Angle">
+                                @if (!string.IsNullOrWhiteSpace(angle.Image))
+                                {
+                                    <img src="@angle.Image" alt="@angle.FullLabel" draggable="false" loading="lazy">
+                                }
+                                else
+                                {
+                                    <div class="cube-face-missing">
+                                        <i class="fa-solid fa-camera fs-3"></i>
+                                        <span>لم تُرفع صورة<br>هذه الزاوية</span>
+                                    </div>
+                                }
+                                <span class="cube-face-label">@angle.Angle · @angle.Label</span>
+                            </div>
+                        }
+                    </div>
                 </div>
-                <div class="p-2 small fw-bold text-center bg-light border-top">@angle.Label</div>
+
+                <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="angleCubeAuto" aria-pressed="false">
+                        <i class="fa-solid fa-rotate ms-1"></i> تدوير تلقائي
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="angleCubeReset">
+                        <i class="fa-solid fa-arrow-rotate-left ms-1"></i> إعادة الضبط
+                    </button>
+                    <span class="small text-muted">اسحب المكعب · الأسهم للتدوير</span>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <p class="small fw-bold mb-2">وجوه المكعب الستة:</p>
+                <div class="angle-thumb-grid">
+                    @foreach (var angle in cubeAngles)
+                    {
+                        <button type="button" class="angle-thumb" data-cube-face="@angle.Angle"
+                                aria-label="عرض @angle.FullLabel" title="@angle.FullLabel">
+                            @if (!string.IsNullOrWhiteSpace(angle.Image))
+                            {
+                                <img src="@angle.Image" alt="@angle.FullLabel" loading="lazy">
+                            }
+                            else
+                            {
+                                <span class="angle-thumb-placeholder"><i class="fa-solid fa-camera"></i></span>
+                            }
+                            <span>@angle.Angle · @angle.Label</span>
+                        </button>
+                    }
+                </div>
             </div>
         </div>
-    }
-</div>
+    </div>
+
+    <script>
+        (function () {
+            var stage = document.getElementById('angleCubeStage');
+            var cube = document.getElementById('angleCube');
+            if (!stage || !cube) { return; }
+
+            var autoBtn = document.getElementById('angleCubeAuto');
+            var resetBtn = document.getElementById('angleCubeReset');
+            var thumbs = Array.prototype.slice.call(document.querySelectorAll('[data-cube-face]'));
+            var faceRotation = {
+                1: { x: 0, y: 0 },
+                2: { x: 0, y: 180 },
+                3: { x: 0, y: 90 },
+                4: { x: 0, y: -90 },
+                5: { x: -90, y: 0 },
+                6: { x: 90, y: 0 }
+            };
+
+            var rotX = -18;
+            var rotY = -32;
+            var dragging = false;
+            var auto = false;
+            var frame = null;
+            var lastTime = 0;
+            var startX = 0;
+            var startY = 0;
+            var baseX = 0;
+            var baseY = 0;
+
+            function clamp(value, min, max) {
+                return Math.max(min, Math.min(max, value));
+            }
+
+            function apply() {
+                cube.style.transform = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)';
+            }
+
+            function setActive(angle) {
+                thumbs.forEach(function (thumb) {
+                    thumb.classList.toggle('is-active', Number(thumb.getAttribute('data-cube-face')) === angle);
+                });
+            }
+
+            function clearActive() {
+                thumbs.forEach(function (thumb) { thumb.classList.remove('is-active'); });
+            }
+
+            function tick(time) {
+                if (!auto) { frame = null; return; }
+                if (!lastTime) { lastTime = time; }
+                var delta = Math.min(time - lastTime, 48);
+                lastTime = time;
+                rotY += delta * 0.018;
+                apply();
+                frame = window.requestAnimationFrame(tick);
+            }
+
+            function setAuto(enabled) {
+                auto = enabled;
+                cube.classList.toggle('is-auto', enabled);
+                if (autoBtn) {
+                    autoBtn.classList.toggle('active', enabled);
+                    autoBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+                }
+                if (enabled) {
+                    lastTime = 0;
+                    if (!frame) { frame = window.requestAnimationFrame(tick); }
+                } else if (frame) {
+                    window.cancelAnimationFrame(frame);
+                    frame = null;
+                }
+            }
+
+            function snapTo(angle) {
+                var target = faceRotation[angle];
+                if (!target) { return; }
+                setAuto(false);
+                var delta = ((((target.y - rotY) % 360) + 540) % 360) - 180;
+                rotY += delta;
+                rotX = target.x;
+                apply();
+                setActive(angle);
+            }
+
+            stage.addEventListener('pointerdown', function (event) {
+                if (event.pointerType === 'mouse' && event.button !== 0) { return; }
+                dragging = true;
+                startX = event.clientX;
+                startY = event.clientY;
+                baseX = rotX;
+                baseY = rotY;
+                stage.classList.add('is-dragging');
+                cube.classList.add('is-dragging');
+                setAuto(false);
+                clearActive();
+                if (stage.setPointerCapture) { stage.setPointerCapture(event.pointerId); }
+                event.preventDefault();
+            });
+
+            stage.addEventListener('pointermove', function (event) {
+                if (!dragging) { return; }
+                var dx = event.clientX - startX;
+                var dy = event.clientY - startY;
+                rotY = baseY + dx * 0.5;
+                rotX = clamp(baseX - dy * 0.5, -90, 90);
+                apply();
+            });
+
+            function endDrag(event) {
+                if (!dragging) { return; }
+                dragging = false;
+                stage.classList.remove('is-dragging');
+                cube.classList.remove('is-dragging');
+                if (stage.releasePointerCapture && stage.hasPointerCapture && stage.hasPointerCapture(event.pointerId)) {
+                    stage.releasePointerCapture(event.pointerId);
+                }
+            }
+
+            stage.addEventListener('pointerup', endDrag);
+            stage.addEventListener('pointercancel', endDrag);
+            stage.addEventListener('lostpointercapture', function () {
+                dragging = false;
+                stage.classList.remove('is-dragging');
+                cube.classList.remove('is-dragging');
+            });
+
+            stage.addEventListener('keydown', function (event) {
+                var step = event.shiftKey ? 30 : 12;
+                var handled = true;
+                if (event.key === 'ArrowLeft') { rotY -= step; }
+                else if (event.key === 'ArrowRight') { rotY += step; }
+                else if (event.key === 'ArrowUp') { rotX = clamp(rotX - step, -90, 90); }
+                else if (event.key === 'ArrowDown') { rotX = clamp(rotX + step, -90, 90); }
+                else { handled = false; }
+                if (handled) {
+                    setAuto(false);
+                    apply();
+                    clearActive();
+                    event.preventDefault();
+                }
+            });
+
+            thumbs.forEach(function (thumb) {
+                thumb.addEventListener('click', function () {
+                    snapTo(Number(thumb.getAttribute('data-cube-face')));
+                });
+            });
+
+            if (autoBtn) {
+                autoBtn.addEventListener('click', function () { setAuto(!auto); });
+            }
+
+            if (resetBtn) {
+                resetBtn.addEventListener('click', function () {
+                    setAuto(false);
+                    rotX = -18;
+                    rotY = -32;
+                    apply();
+                    clearActive();
+                });
+            }
+
+            apply();
+        })();
+    </script>
 
     <hr class="my-4">
 

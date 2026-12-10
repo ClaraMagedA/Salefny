@@ -12,7 +12,7 @@ Salefny is an online platform built on the Sharing Economy model, similar to Air
 2. [Project Idea](#2-project-idea)
 3. [Team Members](#3-team-members)
 4. [Work Plan](#4-work-plan)
-5. [Work Distribution](#5-work-distribution)
+5. [Roles & Responsibilities](#5-Roles&Responsibilities)
 6. [KPIs](#6-kpis)
 7. [Instructor](#7-instructor)
 8. [Project Files](#8-project-files)
@@ -128,18 +128,18 @@ The planned solution follows a layered architecture with separation of concerns:
 
 ---
 
-## 5. Work Distribution
+## 5.Roles & Responsibilities
 
-The project's 36 features, divided between the five team members. Each feature is counted once.
+The project's features, divided between the five team members.
 
-| Member | Features | Count |
-|---|---|---|
-| **Clara Maged** (Team Lead, Project Manager & UI/UX) | Landing page and public content pages; owner request flow; admin dashboard and analytics; admin roles and manage admins; solution setup, DI and routing; seeded admin accounts and verification flow; password reset flow; email OTP second step at login | 8 |
-| **Mai Ashraf** (Backend) | ID verification service (eKYC backend); booking service layer; booking request, price and deposit calculation; booking workflow (approve, reject, cancel, handover, complete); ratings and reviews; in-app notifications; SMS gateway for OTP | 7 |
-| **Nourhan Ramadan** (Frontend & UI/UX) | Shared layout, navigation and theme; profile and edit profile; item details page; cash-on-delivery escrow correction; ID verification saved on upload; item listing create, edit and hide with photo upload; public profile page | 7 |
-| **Shorouk Hany** (Database Designer) | Database schema, DbContext and 15 migrations; seed data (categories, showcase items, admin accounts); search, filters, sorting and paging query layer; availability calendar and date blocks; admin escrow ledger; admin category management; admin user management records | 7 |
-| **Rovana Sameh** (QA) | Listing approval review; admin disputes management; email delivery over SMTP; payment method selection and payment simulation; login page custom validation and UX; local item images and all 27 governorates; unit tests (two xUnit suites) | 7 |
-| **Total** | | **36** |
+| Member | Features |
+|---|---|
+| **Clara Maged**  Landing page and public content pages; owner request flow; admin dashboard and analytics; admin roles and manage admins; solution setup, DI and routing; seeded admin accounts and verification flow; password reset flow; email OTP second step at login
+| **Mai Ashraf**  ID verification service (eKYC backend); booking service layer; booking request, price and deposit calculation; booking workflow (approve, reject, cancel, handover, complete); ratings and reviews; in-app notifications; SMS gateway for OTP
+| **Nourhan Ramadan**  Shared layout, navigation and theme; profile and edit profile; item details page; cash-on-delivery escrow correction; ID verification saved on upload; item listing create, edit and hide with photo upload; public profile page
+| **Shorouk Hany**  Database schema, DbContext and 15 migrations; seed data (categories, showcase items, admin accounts); search, filters, sorting and paging query layer; availability calendar and date blocks; admin escrow ledger; admin category management; admin user management records
+| **Rovana Sameh**  Listing approval review; admin disputes management; email delivery over SMTP; payment method selection and payment simulation; login page custom validation and UX; local item images and all 27 governorates; unit tests (two xUnit suites) 
+
 
 ---
 
@@ -147,11 +147,11 @@ The project's 36 features, divided between the five team members. Each feature i
 
 | KPI | Target |
 |---|---|
-| Core features (FR-01 to FR-15) | All working end to end |
+| Core features | All working end to end |
 | Double bookings in testing | 0 |
-| Time for a new tester to complete a booking | Under 5 minutes |
-| Time for an owner to create a listing | Under 5 minutes |
-| Time for an admin to process an ID verification | Under 1 minute |
+| Time for a new tester to complete a booking | Under 15 minutes |
+| Time for an owner to create a listing | Under 15 minutes |
+| Time for an admin to process an ID verification | Under 5 minute |
 | Main page load time | Under 3 seconds |
 | Responsiveness | Mobile, tablet, and desktop |
 | Final delivery | Code, documentation, demo video, and presentation delivered on time |
@@ -168,7 +168,9 @@ The project's 36 features, divided between the five team members. Each feature i
 Programme links:
 
 - [Digital Egypt Pioneers Initiative (DEPI)](https://depi.gov.eg/)
-- [DEPI programme page on MCIT](https://mcit.gov.eg/en/Human_Capacity/MCIT/Digital_Egypt_Pioneers_Initiative)
+- [DEPI](https://mcit.gov.eg/en/Human_Capacity/MCIT/Digital_Egypt_Pioneers_Initiative)
+- [YAT Learning Solutions](https://www.yatlearning.com/)
+- [Project Files](https://drive.google.com/drive/folders/1HT8UHorXW0bbDJBdq9K6h00ueS59pX7b?usp=sharing)
 
 ---
 
@@ -192,7 +194,7 @@ Salefny/
 │   └── AdminController.cs               # Admin Dashboard, ID verification queue, user moderation
 │
 ├── Models/                              # Domain Layer & ViewModels
-│   ├── Entities/                        [✔ DONE] Domain Entity Classes
+│   ├── Entities/                        Domain Entity Classes
 │   │   ├── ApplicationUser.cs           # Custom User Profile (Extends IdentityUser)
 │   │   ├── IdentityVerification.cs      # National ID / Passport eKYC Queue
 │   │   ├── Category.cs                  # Hierarchical item categories
@@ -205,7 +207,7 @@ Salefny/
 │   │   ├── FavoriteItem.cs              # Wishlist system
 │   │   └── DisputeLog.cs                # 6-angle damage claims tracking
 │   │
-│   ├── Enums/                           [✔ DONE] Status & Constant Enums
+│   ├── Enums/                           Status & Constant Enums
 │   │   ├── VerificationStatus.cs        # Pending, Approved, Rejected
 │   │   └── BookingStatus.cs             # Pending, Approved, Active, Completed, etc.
 │   │
@@ -217,14 +219,14 @@ Salefny/
 │
 ├── Services/                            # Application Layer (Business Logic & Rules)
 │   ├── IBookingService.cs               # Interface for booking & overlap validation rules
-│   ├── BookingService.cs                # Implements 3NF double-booking prevention & price calculation
+│   ├── BookingService.cs                # Implements double-booking prevention & price calculation
 │   ├── IVerificationService.cs          # Interface for eKYC & ID reviews
 │   ├── VerificationService.cs           # Implements identity status updates
 │   ├── IEmailService.cs                 # Interface for email notifications
 │   └── EmailService.cs                  # SMTP / Test mail implementation
 │
 ├── Data/                                # Infrastructure Layer (Database Access)
-│   ├── SalefnyDbContext.cs              [✔ DONE] EF Core DbContext referencing Enums & Entities
+│   ├── SalefnyDbContext.cs               EF Core DbContext referencing Enums & Entities
 │   └── SeedData.cs                      # Initial starter categories and admin account
 │
 ├── Migrations/                          # EF Core Code-First Migrations

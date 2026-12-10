@@ -13,7 +13,10 @@
         .Split(',', StringSplitOptions.RemoveEmptyEntries)
         .Select(p => p.Trim())
         .ToList();
-    var originalImages = Model.Booking.Item?.ItemImages?.OrderBy(i => i.AngleIndex).ToList() ?? new List<ItemImage>();
+   // Match the original photo by ANGLE number, not by list position (an item may lack an angle).
+    var originalByAngle = Model.Booking.Item?.ItemImages?
+        .GroupBy(i => i.AngleIndex)
+        .ToDictionary(g => g.Key, g => g.First().ImagePath) ?? new Dictionary<int, string>();
     var damageChecked = Model.DamageMode || Model.ExistingInspection?.DamageReported == true;
     var damageText = Model.ExistingInspection?.DamageDescription ?? string.Empty;
 }
@@ -100,7 +103,7 @@
             @for (var i = 0; i < 6; i++)
             {
                 var preview = existingPaths.Count > i ? existingPaths[i] : null;
-                var original = originalImages.Count > i ? originalImages[i].ImagePath : null;
+                var original = originalByAngle.TryGetValue(i + 1, out var originalPath) ? originalPath : null;
                 <div class="col-6 col-md-4">
                     <div class="inspection-angle">
                         <h6 class="fw-bold small mb-2">@angleNames[i]</h6>
@@ -113,7 +116,7 @@
                             <img src="@original" class="inspection-preview mb-2" alt="صورة الغرض الأصلية" />
                             <div class="text-muted small mb-2">الصورة الأصلية للمقارنة</div>
                         }
-                        <input type="file" name="inspectionPhotos" accept="image/*" class="form-control form-control-sm angle-input" required>
+                        <input type="file" name="inspectionPhotos" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm angle-input" required>
                     </div>
                 </div>
             }

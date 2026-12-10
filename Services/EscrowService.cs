@@ -48,7 +48,7 @@ namespace SalefnyMVC.Services
             if (booking == null || booking.EscrowDepositAmount <= 0) return;
             if (booking.DepositStatus is not (DepositStatus.NotHeld or DepositStatus.Released or DepositStatus.PendingCollection)) return;
 
-            var isCash = string.Equals(booking.PaymentMethod, "CashOnDelivery", StringComparison.OrdinalIgnoreCase);
+            var isCash = string.Equals(booking.PaymentMethod, BusinessRules.CashOnDelivery, StringComparison.OrdinalIgnoreCase);
 
             booking.DepositStatus = DepositStatus.Held;
             booking.UpdatedAt = DateTime.UtcNow;
@@ -84,7 +84,8 @@ namespace SalefnyMVC.Services
         public async Task ReleaseAsync(int bookingId, string? actorId = null, string? note = null)
         {
             var booking = await GetAsync(bookingId);
-            if (booking == null) return;
+            if (booking == null || booking.EscrowDepositAmount <= 0) return;
+            if (booking.DepositStatus != DepositStatus.Held) return;
 
             booking.DepositStatus = DepositStatus.Released;
             booking.UpdatedAt = DateTime.UtcNow;
@@ -98,7 +99,8 @@ namespace SalefnyMVC.Services
         public async Task FreezeAsync(int bookingId, string? actorId = null, string? note = null)
         {
             var booking = await GetAsync(bookingId);
-            if (booking == null) return;
+            if (booking == null || booking.EscrowDepositAmount <= 0) return;
+            if (booking.DepositStatus != DepositStatus.Held) return;
 
             booking.DepositStatus = DepositStatus.Frozen;
             booking.UpdatedAt = DateTime.UtcNow;
@@ -109,7 +111,8 @@ namespace SalefnyMVC.Services
         public async Task DeductAsync(int bookingId, decimal amount, string? actorId = null, string? note = null)
         {
             var booking = await GetAsync(bookingId);
-            if (booking == null) return;
+            if (booking == null || booking.EscrowDepositAmount <= 0) return;
+            if (booking.DepositStatus is not (DepositStatus.Held or DepositStatus.Frozen)) return;
 
             var safeAmount = Math.Min(Math.Max(amount, 0), booking.EscrowDepositAmount);
             var refund = booking.EscrowDepositAmount - safeAmount;
@@ -129,7 +132,8 @@ namespace SalefnyMVC.Services
         public async Task RefundAsync(int bookingId, string? actorId = null, string? note = null)
         {
             var booking = await GetAsync(bookingId);
-            if (booking == null) return;
+            if (booking == null || booking.EscrowDepositAmount <= 0) return;
+            if (booking.DepositStatus is not (DepositStatus.Held or DepositStatus.Frozen)) return;
 
             booking.DepositStatus = DepositStatus.Released;
             booking.UpdatedAt = DateTime.UtcNow;

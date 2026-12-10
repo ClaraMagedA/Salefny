@@ -16,8 +16,7 @@ namespace Salefny.Controllers
         private readonly INotificationService _notifications;
         private readonly IEscrowService _escrow;
         private static readonly string[] AllowedDeliveryMethods = { "Handover", "Courier" };
-        private static readonly string[] AllowedPaymentMethods = { "InstaPay", "OPay", "VodafoneCash", "BankCard", "CashOnDelivery" };
-
+        private static readonly string[] AllowedPaymentMethods = { "InstaPay", "OPay", "VodafoneCash", "BankCard", BusinessRules.CashOnDelivery };
         public BookingsController(
             SalefnyDbContext context,
             INotificationService notifications,
@@ -142,13 +141,21 @@ namespace Salefny.Controllers
                 return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
             }
 
-            if (paymentMethod != "CashOnDelivery" && string.IsNullOrWhiteSpace(paymentReference))
+            if (paymentMethod != BusinessRules.CashOnDelivery && string.IsNullOrWhiteSpace(paymentReference))
             {
                 TempData["Error"] = "يرجى إدخال رقم العملية أو بيانات التحويل التي تؤكد الدفع.";
                 return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
             }
 
-            if (renterNote != null && renterNote.Length > 500)
+            if (paymentMethod == "BankCard" && BusinessRules.ContainsCardNumber(paymentReference))
+            {
+                TempData["Error"] = "لا تُدخل رقم البطاقة الكامل. يكفي آخر 4 أرقام.";
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, null, renterNote);
+            }
+
+
+
+                if (renterNote != null && renterNote.Length > 500)
             {
                 TempData["Error"] = "ملاحظة المستأجر يجب ألا تتجاوز 500 حرف.";
                 return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
@@ -187,7 +194,8 @@ namespace Salefny.Controllers
                 DeliveryMethod = deliveryMethod,
                 DeliveryDetails = deliveryDetails.Trim(),
                 PaymentMethod = paymentMethod,
-                PaymentReference = paymentMethod == "CashOnDelivery" ? null : paymentReference?.Trim(),
+                PaymentReference = paymentMethod == BusinessRules.CashOnDelivery ? null : paymentReference?.Trim(),
+
                 RenterNote = string.IsNullOrWhiteSpace(renterNote) ? null : renterNote.Trim()
             };
 
@@ -276,7 +284,7 @@ namespace Salefny.Controllers
 
             // Cash on delivery has not been paid yet, so nothing can be held in escrow at
             // this point. The deposit is collected when the item is handed over.
-            var isCashPayment = string.Equals(booking.PaymentMethod, "CashOnDelivery", StringComparison.OrdinalIgnoreCase);
+            var isCashPayment = string.Equals(booking.PaymentMethod, BusinessRules.CashOnDelivery, StringComparison.OrdinalIgnoreCase);
             if (isCashPayment)
                 await _escrow.MarkPendingCashAsync(booking.Id, userId);
             else
@@ -300,7 +308,7 @@ namespace Salefny.Controllers
             foreach (var other in rejected)
             {
                 await _notifications.NotifyAsync(other.RenterId,
-                    $"تم رفض طلب الحجز رقم {other.Id} تلقائياً لتعارضه مع حجز مقبول على الغرض رقم {booking.ItemId}.",
+                     $"تم رفض طلب الحجز رقم {other.Id} تلقائياً لتعارضه مع حجز مقبول على الغرض رقم {booking.ItemId}.{PaidAmountNote(other)}",
                     "booking", "/Bookings/MyBookings");
             }
 
@@ -331,7 +339,7 @@ namespace Salefny.Controllers
             booking.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
             await _notifications.NotifyAsync(booking.RenterId,
-                $"رفض مالك الغرض طلب الحجز رقم {booking.Id}.", "booking", "/Bookings/MyBookings");
+              $"رفض مالك الغرض طلب الحجز رقم {booking.Id}.{PaidAmountNote(booking)}", "booking", "/Bookings/MyBookings");
             TempData["Success"] = "تم رفض طلب الاستعارة.";
             return RedirectToAction("OwnerRequests");
         }
@@ -371,10 +379,15 @@ namespace Salefny.Controllers
             booking.UpdatedAt = DateTime.UtcNow;
 
             if (booking.DepositStatus == DepositStatus.Held)
+            {
                 await _escrow.ReleaseAsync(booking.Id, userId, "إلغاء الحجز قبل التسليم");
+            }
+
             else if (booking.DepositStatus == DepositStatus.PendingCollection)
-                // Cash was never collected, so there is nothing to release.
+            { // Cash was never collected, so there is nothing to release.
+
                 booking.DepositStatus = DepositStatus.NotHeld;
+            }
 
             await _context.SaveChangesAsync();
 
@@ -389,6 +402,13 @@ namespace Salefny.Controllers
                 : "تم إلغاء الحجز وإطلاق أي تأمين محتجز.";
             return RedirectToAction(byRenter ? "MyBookings" : "OwnerRequests");
         }
+
+
+        private static string PaidAmountNote(Booking booking)
+             => string.Equals(booking.PaymentMethod,
+                 BusinessRules.CashOnDelivery, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : " سيتم رد أي مبلغ دفعته عبر التحويل.";
 
         private IActionResult BackToCreate(
             int itemId,
@@ -418,29 +438,31 @@ namespace Salefny.Controllers
                 .FirstOrDefaultAsync(b => b.Id == id && (b.RenterId == userId || b.Item.OwnerId == userId));
             if (booking == null) return NotFound();
 
-            if (booking.Status is BookingStatus.Rejected or BookingStatus.Cancelled or BookingStatus.Disputed)
-            {
-                TempData["Error"] = "لا يمكن تسليم غرض في طلب مرفوض أو ملغي أو متنازع عليه.";
-                return RedirectToAction("MyBookings");
-            }
-
             if (booking.IsDelivered)
             {
                 TempData["Success"] = "الغرض مُسجّل كمُسلّم بالفعل.";
                 return RedirectToAction("MyBookings");
             }
 
+            // Handover is only possible after the owner approved the request. Without this check a renter
+            // could mark their own Pending booking as delivered and skip approval and the deposit hold.
+
+            if (booking.Status != BookingStatus.Approved)
+            {
+                TempData["Error"] = "لا يمكن تسجيل التسليم إلا بعد موافقة المالك على الحجز.";
+                return RedirectToAction("MyBookings");
+            }
+
             booking.IsDelivered = true;
             booking.DeliveredAt = DateTime.Now;
-            if (booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.Approved)
-                booking.Status = BookingStatus.Active;
+            booking.Status = BookingStatus.Active;
 
             await _context.SaveChangesAsync();
 
             // Cash bookings hand the deposit over in person, so this is the moment it is
             // actually collected.
-            var cashDepositCollected = string.Equals(booking.PaymentMethod, "CashOnDelivery", StringComparison.OrdinalIgnoreCase)
-                && booking.DepositStatus == DepositStatus.PendingCollection;
+            var cashDepositCollected = string.Equals(booking.PaymentMethod, BusinessRules.CashOnDelivery, StringComparison.OrdinalIgnoreCase)
+                            && booking.DepositStatus == DepositStatus.PendingCollection;
             if (cashDepositCollected)
                 await _escrow.HoldAsync(booking.Id, userId);
 
