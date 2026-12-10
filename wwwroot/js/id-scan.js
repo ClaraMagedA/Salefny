@@ -218,7 +218,8 @@
   var HEADER_WORDS = ['جمهوريه', 'مصر', 'العربيه', 'بطاقه', 'تحقيق', 'الشخصيه', 'وزاره', 'الداخليه',
     'الرقم', 'القومي', 'تاريخ', 'الميلاد', 'الانتهاء', 'انتهاء', 'الاصدار', 'الديانه', 'مسلم', 'مسلمه',
     'مسيحي', 'مسيحيه', 'الجنسيه', 'الوظيفه', 'الحاله', 'الاجتماعيه', 'محافظه', 'قسم', 'مركز', 'شارع',
-    'ذكر', 'انثي', 'انثى', 'عزباء', 'متزوجه', 'طالب', 'طالبه', 'بطاقة', 'الجمهورية', 'العربية'];
+    'ذكر', 'انثي', 'انثى', 'عزباء', 'متزوجه', 'طالب', 'طالبه', 'بطاقة', 'الجمهورية', 'العربية',
+    'العنوان', 'محل', 'الاصدار', 'المهنه', 'اسم', 'الاب', 'الام'];
 
   var ADDRESS_WORDS = ['شارع', 'ش', 'عماره', 'عمارة', 'شقه', 'شقة', 'دور', 'ميدان', 'حي', 'القاهره',
     'الجيزه', 'الاسكندريه', 'مديريه', 'امن', 'طريق', 'كورنيش', 'بجوار'];
@@ -271,7 +272,10 @@
 
     lines.forEach(function (line) {
       var normalized = normalizeName(line);
-      if (/(^|\s)الاسم(\s|$)/.test(normalized)) afterNameLabel = 2;
+      var hasLabel = /(^|\s)الاسم(\s|$)/.test(normalized);
+      if (hasLabel) afterNameLabel = 2;
+      // a line with digits or separators is an address, a date or a number, never a name
+      if (/[0-9]/.test(normalizeDigits(line))) { afterNameLabel = Math.max(0, afterNameLabel - 1); return; }
       var tokens = nameTokens(line);
       var scored = tokens.map(function (token) {
         if (isHeaderToken(token)) return { token: token, weight: -4 };
@@ -287,6 +291,7 @@
 
       var score = keep.reduce(function (sum, t) { return sum + t.weight; }, 0);
       if (afterNameLabel > 0) score += 3;
+      if (hasLabel) score += 6;
       if (keep.length === 3 || keep.length === 4) score += 1;
       var matched = keep.filter(function (t) { return t.weight === 4; }).length;
       if (score > best.score) {
@@ -640,6 +645,37 @@
 
   // Turns one row of shapes into digits, with the shape geometry deciding the awkward
   // ones: a lone dot is an Arabic-Indic zero, and a thin tall shape is a date separator.
+  function peakCount(shape, mask, imageWidth) {
+    var width = shape.x1 - shape.x0 + 1, height = shape.y1 - shape.y0 + 1;
+    var profile = [];
+    for (var x = 0; x < width; x++) {
+      var top = -1;
+      for (var y = 0; y < height; y++) {
+        if (mask[(shape.y0 + y) * imageWidth + (shape.x0 + x)]) { top = y; break; }
+      }
+      profile.push(top < 0 ? height : top);
+    }
+    var smooth = profile.map(function (value, index) {
+      var left = profile[Math.max(0, index - 1)], right = profile[Math.min(width - 1, index + 1)];
+      return (left + value + right) / 3;
+    });
+    var peaks = 0;
+    for (var i = 1; i < width - 1; i++) {
+      if (smooth[i] < smooth[i - 1] && smooth[i] <= smooth[i + 1] && smooth[i] < height * 0.6) peaks++;
+    }
+    return peaks;
+  }
+
+  // 2 and 3 are mirror shapes and the templates disagree about them; the number of teeth
+  // along the top edge settles it.
+  function breakTwoThreeTie(token) {
+    if (!token.ranked || token.ranked.length < 2) return;
+    var pair = [token.ranked[0].digit, token.ranked[1].digit].sort().join(',');
+    if (pair !== '2,3') return;
+    if (token.peaks >= 3) token.digit = 3;
+    else if (token.peaks === 2) token.digit = 2;
+  }
+
   function readRow(row, prepared, templates) {
     var heights = row.shapes.map(function (s) { return s.y1 - s.y0 + 1; }).sort(function (a, b) { return a - b; });
     var median = heights[Math.floor(heights.length * 0.75)] || 10;
@@ -659,6 +695,7 @@
         width: shapeWidth,
         height: shapeHeight,
         bitmap: bitmap,
+        peaks: peakCount(shape, mask, width),
         ranked: ranked,
         digit: ranked.length ? ranked[0].digit : -1,
         score: ranked.length ? ranked[0].score : 0
@@ -670,6 +707,7 @@
       // its digit shape well, so it stays a digit
       var isSlash = !isDot && !isDash && aspect < 0.7 && shapeHeight > median * 0.5 && token.score < 0.5;
       token.kind = (isDash || isSlash) ? 'separator' : 'digit';
+      breakTwoThreeTie(token);
       if (isDot && token.score < 0.4) {
         // a lone dot between digits is an Arabic-Indic zero
         token.digit = 0;
@@ -737,6 +775,7 @@
         token.ranked = unique;
         token.digit = unique[0].digit;
         token.score = unique[0].score;
+        breakTwoThreeTie(token);
       }
     });
   }
