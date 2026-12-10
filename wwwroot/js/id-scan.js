@@ -954,13 +954,26 @@
       }).join('');
       var near = bandNearLabel(band, words, /(الانتهاء|انتهاء)/) ? 3 : 0;
       var found = [];
-      var patterns = [/(\d{4})\|(\d{2})\|(\d{2})/g, /(\d{2})\|(\d{2})\|(\d{4})/g, /(\d{4})\|(\d{2})/g];
+      // The separators are often lost in a phone photo, so a date is also read from eight
+      // digits in a row. A date whose day cannot be read is left empty rather than filled
+      // with a made-up day: a wrong expiry on the form is worse than a blank one.
+      var patterns = [
+        /(\d{4})\|(\d{2})\|(\d{2})/g,
+        /(\d{2})\|(\d{2})\|(\d{4})/g,
+        /(\d{4})\|(\d{4})/g,
+        /(\d{4})(\d{2})(\d{2})/g
+      ];
       patterns.forEach(function (regex) {
         var match;
         while ((match = regex.exec(pattern)) !== null) {
-          var value = match.length === 4
-            ? (match[1].length === 4 ? match[1] + '-' + match[2] + '-' + match[3] : match[3] + '-' + match[2] + '-' + match[1])
-            : match[1] + '-' + match[2] + '-01';
+          var value;
+          if (match.length === 4) {
+            value = match[1].length === 4
+              ? match[1] + '-' + match[2] + '-' + match[3]
+              : match[3] + '-' + match[2] + '-' + match[1];
+          } else {
+            value = match[1] + '-' + match[2].slice(0, 2) + '-' + match[2].slice(2);
+          }
           found.push(value);
         }
       });

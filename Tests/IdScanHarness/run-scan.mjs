@@ -90,7 +90,9 @@ for (const item of manifest) {
   if (item.expect.expiry) checks.push(got.expiry === item.expect.expiry);
   if (item.expect.name) checks.push(got.name.includes(item.expect.name.split(' ')[0]));
   // a Latin profile name against an Arabic card must be accepted and flagged, not rejected
-  if (item.expect.name === null && item.profile && /[a-z]/i.test(item.profile) && item.note !== 'back') {
+  // only a side that carries the name can be flagged for review
+  const carriesName = item.note === 'front' || item.note === 'photoFront' || item.note === 'combined';
+  if (item.expect.name === null && item.profile && /[a-z]/i.test(item.profile) && carriesName) {
     checks.push(got.scriptMismatch === true);
   }
   const pass = checks.length ? checks.every(Boolean) : null;
