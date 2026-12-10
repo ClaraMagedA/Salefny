@@ -30,12 +30,16 @@ namespace SalefnyMVC.Controllers
         private const string DocNameKey = "Verification.DocName";
         private const string DocImageKey = "Verification.DocImage";
         private const string VerificationIdKey = "Verification.RecordId";
-        private const string SmsSentKey = "Verification.SmsSent"; // "true" = OTP was really emailed
+        private const string SmsSentKey = "Verification.OtpSent"; // "true" = at least one real channel delivered the OTP
+        private const string EmailSentKey = "Verification.EmailSent";
+        private const string PhoneSentKey = "Verification.PhoneSent";
 
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SalefnyDbContext _context;
         private readonly IEmailSender _emailSender;
         private readonly EmailOptions _emailOptions;
+        private readonly ISmsSender _smsSender;
+        private readonly SmsGatewayOptions _smsOptions;
         private readonly IWebHostEnvironment _environment;
         private readonly ILogger<VerificationController> _logger;
         private readonly INotificationService _notifications;
@@ -45,6 +49,8 @@ namespace SalefnyMVC.Controllers
             SalefnyDbContext context,
             IEmailSender emailSender,
             IOptions<EmailOptions> emailOptions,
+            ISmsSender smsSender,
+            IOptions<SmsGatewayOptions> smsOptions,
             IWebHostEnvironment environment,
             ILogger<VerificationController> logger,
             INotificationService notifications)
@@ -53,6 +59,8 @@ namespace SalefnyMVC.Controllers
             _context = context;
             _emailSender = emailSender;
             _emailOptions = emailOptions.Value;
+            _smsSender = smsSender;
+            _smsOptions = smsOptions.Value;
             _environment = environment;
             _logger = logger;
             _notifications = notifications;
@@ -85,6 +93,16 @@ namespace SalefnyMVC.Controllers
             ViewBag.ProfileFullName = user.FullName ?? string.Empty;
 
             if (!ModelState.IsValid) return View(model);
+
+            // Store and use one normalized Egyptian mobile number for every channel.
+            var localPhone = SmsPhoneNumber.ToLocal(model.PhoneNumber);
+            if (localPhone is null)
+            {
+                ModelState.AddModelError(nameof(model.PhoneNumber),
+                    "أدخل رقم موبايل مصري صحيحاً مثل 01012345678 (يبدأ بـ 010 أو 011 أو 012 أو 015).");
+                return View(model);
+            }
+            model.PhoneNumber = localPhone;
 
             if (model.DocumentType is not ("NationalId" or "Passport"))
             {
@@ -255,13 +273,21 @@ namespace SalefnyMVC.Controllers
             HttpContext.Session.SetString(DocImageKey, savedDocumentPath);
 
             ViewBag.OtpEmail = user.Email;
+            ViewBag.OtpPhone = model.PhoneNumber;
 
-            if (!_emailOptions.IsConfigured)
+            var emailConfigured = _emailOptions.IsConfigured;
+            var smsConfigured = _smsOptions.IsConfigured;
+
+            if (!emailConfigured && !smsConfigured)
             {
-                // Clearly-labelled local fallback: no email is actually delivered.
-                _logger.LogWarning("Email (SMTP) not configured. Demo verification OTP for {Email}: {Otp}", user.Email, otp);
+                // Clearly-labelled local fallback: no OTP channel is actually configured.
+                _logger.LogWarning("Email (SMTP) and SMS gateway are not configured. Demo verification OTP for {Email}: {Otp}", user.Email, otp);
                 HttpContext.Session.SetString(SmsSentKey, "false");
+                HttpContext.Session.SetString(EmailSentKey, "false");
+                HttpContext.Session.SetString(PhoneSentKey, "false");
                 ViewBag.SmsSent = false;
+                ViewBag.EmailSent = false;
+                ViewBag.PhoneSent = false;
                 ViewBag.DemoOtp = otp;
                 return View("ConfirmOtp");
             }
@@ -275,20 +301,39 @@ namespace SalefnyMVC.Controllers
 <p style=""color:#64748b;font-size:13px"">الرمز صالح لمدة 5 دقائق. إذا لم تطلب هذا الرمز فتجاهل الرسالة ولا تشاركه مع أحد.</p>
 </div>";
 
-            var sent = await _emailSender.SendEmailAsync(user.Email, "رمز توثيق هويتك - سَلِّفني", body);
+            var emailSent = emailConfigured &&
+                            await _emailSender.SendEmailAsync(user.Email, "رمز توثيق هويتك - سَلِّفني", body);
+            if (emailConfigured && !emailSent)
+                _logger.LogWarning("Verification OTP email could not be delivered to {Email}.", user.Email);
 
-            if (!sent)
+            var phoneSent = false;
+            if (smsConfigured)
             {
-                // The capture is already stored; keep it so a mail outage does not lose the
-                // document the user just photographed.
-                ModelState.AddModelError("", "تعذر إرسال رمز التحقق إلى بريدك الإلكتروني. بيانات المستند محفوظة، حاول مرة أخرى.");
+                var smsBody = $"رمز توثيق هويتك في سَلِّفني هو {otp}. صالح 5 دقائق. لا تشاركه مع أحد.";
+                var sms = await _smsSender.SendSmsAsync(model.PhoneNumber, smsBody);
+                phoneSent = sms.Success;
+                if (!sms.Success)
+                    _logger.LogWarning("Verification SMS could not be delivered to {Phone}: {Error}", model.PhoneNumber, sms.Error);
+            }
+
+            if (!emailSent && !phoneSent)
+            {
+                // The capture is already stored; keep it so an email/SMS outage does not
+                // lose the document the user just photographed.
+                ModelState.AddModelError("", "تعذر إرسال رمز التحقق عبر البريد أو الرسائل النصية. بيانات المستند محفوظة، حاول مرة أخرى.");
                 ViewBag.SmsSent = false;
+                ViewBag.EmailSent = false;
+                ViewBag.PhoneSent = false;
                 ViewBag.DemoOtp = null;
                 return View(model);
             }
 
             HttpContext.Session.SetString(SmsSentKey, "true");
+            HttpContext.Session.SetString(EmailSentKey, emailSent ? "true" : "false");
+            HttpContext.Session.SetString(PhoneSentKey, phoneSent ? "true" : "false");
             ViewBag.SmsSent = true;
+            ViewBag.EmailSent = emailSent;
+            ViewBag.PhoneSent = phoneSent;
             ViewBag.DemoOtp = null;
             return View("ConfirmOtp");
         }
@@ -303,6 +348,8 @@ namespace SalefnyMVC.Controllers
             ViewBag.OtpEmail = HttpContext.Session.GetString(EmailKey);
             var sent = HttpContext.Session.GetString(SmsSentKey) == "true";
             ViewBag.SmsSent = sent;
+            ViewBag.EmailSent = HttpContext.Session.GetString(EmailSentKey) == "true";
+            ViewBag.PhoneSent = HttpContext.Session.GetString(PhoneSentKey) == "true";
             ViewBag.DemoOtp = sent ? null : HttpContext.Session.GetString(OtpKey);
             return View();
         }
@@ -315,6 +362,8 @@ namespace SalefnyMVC.Controllers
             ViewBag.OtpEmail = HttpContext.Session.GetString(EmailKey);
             var smsSent = HttpContext.Session.GetString(SmsSentKey) == "true";
             ViewBag.SmsSent = smsSent;
+            ViewBag.EmailSent = HttpContext.Session.GetString(EmailSentKey) == "true";
+            ViewBag.PhoneSent = HttpContext.Session.GetString(PhoneSentKey) == "true";
             ViewBag.DemoOtp = smsSent ? null : HttpContext.Session.GetString(OtpKey);
 
             var expected = HttpContext.Session.GetString(OtpKey);
@@ -520,6 +569,8 @@ namespace SalefnyMVC.Controllers
             HttpContext.Session.Remove(DocImageKey);
             HttpContext.Session.Remove(VerificationIdKey);
             HttpContext.Session.Remove(SmsSentKey);
+            HttpContext.Session.Remove(EmailSentKey);
+            HttpContext.Session.Remove(PhoneSentKey);
         }
     }
 }

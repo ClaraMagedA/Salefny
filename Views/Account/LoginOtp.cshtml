@@ -1,6 +1,8 @@
 @{
     ViewData["Title"] = "تأكيد تسجيل الدخول";
     var sent = ViewBag.Sent is bool b && b;
+    var emailSent = ViewBag.EmailSent is bool e && e;
+    var phoneSent = ViewBag.PhoneSent is bool p && p;
     var demoOtp = ViewBag.DemoOtp as string;
 }
 
@@ -13,16 +15,26 @@
             {
                 <div class="alert alert-success small">
                     <i class="fa-solid fa-envelope-circle-check ms-1"></i>
-                    أرسلنا رمز تحقق من 6 أرقام إلى بريدك الإلكتروني
-                    <strong dir="ltr">@ViewBag.Email</strong>.
+                    @if (emailSent && phoneSent)
+                    {
+                        <text>أرسلنا رمز تحقق من 6 أرقام إلى بريدك الإلكتروني <strong dir="ltr">@ViewBag.Email</strong> وإلى هاتفك.</text>
+                    }
+                    else if (emailSent)
+                    {
+                        <text>أرسلنا رمز تحقق من 6 أرقام إلى بريدك الإلكتروني <strong dir="ltr">@ViewBag.Email</strong>.</text>
+                    }
+                    else
+                    {
+                        <text>أرسلنا رمز تحقق من 6 أرقام برسالة SMS إلى رقم هاتفك المسجل.</text>
+                    }
                 </div>
             }
             else
             {
                 <div class="alert alert-warning small">
                     <i class="fa-solid fa-triangle-exclamation ms-1"></i>
-                    <strong>وضع تجريبي:</strong> خدمة SMTP غير مُعدّة في <code>appsettings.json</code>،
-                    لذا لم يُرسل أي بريد. الرمز يظهر هنا لمحاكاة الرسالة.
+                    <strong>وضع تجريبي:</strong> لم يُعدّ البريد (SMTP) ولا بوابة الرسائل النصية في إعدادات التطبيق،
+                    لذا لم تُرسل رسالة فعلية. الرمز يظهر هنا لمحاكاة الرسالة.
                     <div class="mt-2 fs-4 fw-bold text-center" dir="ltr" style="letter-spacing: 8px;">@demoOtp</div>
                 </div>
             }

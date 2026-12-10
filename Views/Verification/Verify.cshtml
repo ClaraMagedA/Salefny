@@ -407,41 +407,83 @@
                         if (/^[23]\d{13}$/.test(candidate)) found.push(candidate);
                     }
                 });
-                const good = found.find(isPlausibleNationalId);
-                if (good) return { value: good, confident: true };
-                return { value: found[0] || '', confident: false };
+                // Prefer a plausible Egyptian ID (starts 2/3 and encodes a real birth date/governorate).
+                const plausible = found.filter(isPlausibleNationalId);
+                if (plausible.length) {
+                    // The front of the card shows the number at the bottom; OCR usually returns it late.
+                    // When there is more than one plausible candidate, keep the last one.
+                    return { value: plausible[plausible.length - 1], confident: true };
+                }
+                return { value: found.length ? found[found.length - 1] : '', confident: false };
             }
 
             function pad(value) { return String(value).padStart(2, '0'); }
 
-            // Returns the latest valid date. The expiry is the latest date on the document;
-            // future dates are preferred so a birth/issue date is never chosen by accident.
+            // Egyptian IDs print dates as DD/MM/YYYY. The back shows "البطاقة سارية حتى DD/MM/YYYY".
+            // Prefer the date near an expiry keyword; otherwise prefer a future DD/MM date.
             function parseExpiry(text) {
-                const normalized = normalizeDigits(text);
+                const normalized = normalizeDigits(text || '');
                 const today = new Date(); today.setHours(0, 0, 0, 0);
-                const all = [], future = [];
-                const push = (y, m, d) => {
+                const keywordRe = /(ساريه?|سارية?|حتى|انتهاء|صلاحية|expiry|valid|until)/i;
+                const all = [];
+
+                function push(y, m, d, source, nearKeyword) {
                     y = parseInt(y, 10); m = parseInt(m, 10); d = parseInt(d, 10);
                     if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return;
                     const dt = new Date(y, m - 1, d);
                     if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return;
-                    const iso = y + '-' + pad(m) + '-' + pad(d);
-                    all.push(iso);
-                    if (dt > today) future.push(iso);
-                };
+                    all.push({
+                        iso: y + '-' + pad(m) + '-' + pad(d),
+                        dt: dt,
+                        future: dt > today,
+                        nearKeyword: !!nearKeyword,
+                        source: source || ''
+                    });
+                }
+
+                function nearExpiryKeyword(s, index) {
+                    const start = Math.max(0, index - 40);
+                    const end = Math.min(s.length, index + 40);
+                    return keywordRe.test(s.slice(start, end));
+                }
+
+                // DD/MM/YYYY (Egyptian format) — default interpretation.
                 let m;
                 const dmy = /(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/g;
                 while ((m = dmy.exec(normalized)) !== null) {
                     const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
-                    if (a > 12 && b <= 12) push(m[3], b, a);
-                    else if (b > 12 && a <= 12) push(m[3], a, b);
-                    else push(m[3], b, a);
+                    const near = nearExpiryKeyword(normalized, m.index);
+                    if (a > 12 && b <= 12) {
+                        // unambiguous: DD/MM
+                        push(m[3], b, a, m[0], near);
+                    } else if (b > 12 && a <= 12) {
+                        // unambiguous: MM/DD (rare on Egyptian IDs, but be safe)
+                        push(m[3], a, b, m[0], near);
+                    } else {
+                        // ambiguous: Egyptian IDs are DD/MM
+                        push(m[3], b, a, m[0], near);
+                    }
                 }
+
+                // YYYY/MM/DD
                 const ymd = /(\d{4})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,2})/g;
-                while ((m = ymd.exec(normalized)) !== null) push(m[1], m[2], m[3]);
-                all.sort(); future.sort();
-                if (future.length) return future[future.length - 1];
-                return all.length ? all[all.length - 1] : '';
+                while ((m = ymd.exec(normalized)) !== null) {
+                    push(m[1], m[2], m[3], m[0], nearExpiryKeyword(normalized, m.index));
+                }
+
+                if (!all.length) return '';
+
+                // 1) A future date near "سارية حتى / انتهاء" is the expiry.
+                const keywordFuture = all.filter(x => x.future && x.nearKeyword).sort((a, b) => a.dt - b.dt);
+                if (keywordFuture.length) return keywordFuture[keywordFuture.length - 1].iso;
+
+                // 2) For the back side (where expiry lives), prefer the latest future date.
+                const future = all.filter(x => x.future).sort((a, b) => a.dt - b.dt);
+                if (future.length) return future[future.length - 1].iso;
+
+                // 3) Fall back to the latest date overall.
+                all.sort((a, b) => a.dt - b.dt);
+                return all[all.length - 1].iso;
             }
 
             // ---------- Name extraction ----------
@@ -469,8 +511,11 @@
                 let bestArabic = null, bestLatin = null;
 
                 lineCandidates(text, data).forEach(line => {
-                    const tokens = nameTokens(line.text).filter(t => !isHeaderToken(t));
-                    if (tokens.length < 2) return;
+                    const rawTokens = nameTokens(line.text);
+                    if (rawTokens.some(t => isHeaderToken(t))) return; // reject header/label lines
+                    const tokens = rawTokens.filter(t => !isHeaderToken(t));
+                    // Egyptian IDs show the full Arabic name (usually 3-5 words) on the front middle-right.
+                    if (tokens.length < 2 || tokens.length > 6) return;
 
                     const arabicTokens = tokens.filter(hasArabic);
                     const keys = tokens.map(tokenKey).filter(Boolean);
@@ -483,6 +528,7 @@
                         confidence: line.confidence
                     };
 
+                    // Prefer a name that actually matches the profile (solves the "wrong field" pick).
                     if (arabicTokens.length >= 2) {
                         if (betterCandidate(candidate, bestArabic)) bestArabic = candidate;
                     } else if (candidate.matched >= 2) {
@@ -490,6 +536,21 @@
                         if (betterCandidate(candidate, bestLatin)) bestLatin = candidate;
                     }
                 });
+
+                // If nothing matched the profile, prefer the longest Arabic name line (3+ words),
+                // which on the card front is the holder's name rather than a short label.
+                if (!bestArabic && !bestLatin) {
+                    let fallback = null;
+                    lineCandidates(text, data).forEach(line => {
+                        const tokens = nameTokens(line.text);
+                        if (tokens.some(t => isHeaderToken(t))) return;
+                        const arabicTokens = tokens.filter(hasArabic);
+                        if (arabicTokens.length < 3 || tokens.length > 6) return;
+                        const cand = { value: tokens.join(' '), arabic: arabicTokens.length, matched: 0, confidence: line.confidence, len: tokens.length };
+                        if (!fallback || cand.len > fallback.len || (cand.len === fallback.len && cand.confidence > fallback.confidence)) fallback = cand;
+                    });
+                    if (fallback) bestArabic = fallback;
+                }
 
                 if (bestArabic) return { value: bestArabic.value, matched: bestArabic.matched };
                 if (bestLatin) return { value: bestLatin.value, matched: bestLatin.matched };

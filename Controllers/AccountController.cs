@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SalefnyMVC.Data;
 using SalefnyMVC.Models.Entities;
 using SalefnyMVC.Models.Enums;
+using SalefnyMVC.Models.Options;
 using SalefnyMVC.Models.ViewModels;
 using SalefnyMVC.Services;
 using System.Globalization;
@@ -20,12 +22,17 @@ namespace SalefnyMVC.Controllers
         private const string LoginUserIdKey = "Login.UserId";
         private const string LoginEmailKey = "Login.Email";
         private const string LoginSentKey = "Login.Sent";
+        private const string LoginEmailSentKey = "Login.EmailSent";
+        private const string LoginPhoneSentKey = "Login.PhoneSent";
         private const string LoginReturnUrlKey = "Login.ReturnUrl";
 
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly SalefnyDbContext _context;
         private readonly IEmailSender _emailSender;
+        private readonly EmailOptions _emailOptions;
+        private readonly ISmsSender _smsSender;
+        private readonly SmsGatewayOptions _smsOptions;
         private readonly ILogger<AccountController> _logger;
         private readonly IWebHostEnvironment _environment;
 
@@ -34,6 +41,9 @@ namespace SalefnyMVC.Controllers
             SignInManager<ApplicationUser> signInManager,
             SalefnyDbContext context,
             IEmailSender emailSender,
+            IOptions<EmailOptions> emailOptions,
+            ISmsSender smsSender,
+            IOptions<SmsGatewayOptions> smsOptions,
             ILogger<AccountController> logger,
             IWebHostEnvironment environment)
         {
@@ -41,6 +51,9 @@ namespace SalefnyMVC.Controllers
             _signInManager = signInManager;
             _context = context;
             _emailSender = emailSender;
+            _emailOptions = emailOptions.Value;
+            _smsSender = smsSender;
+            _smsOptions = smsOptions.Value;
             _logger = logger;
             _environment = environment;
         }
@@ -77,12 +90,30 @@ namespace SalefnyMVC.Controllers
                 return View();
             }
 
-            // Password is correct — issue an email OTP instead of signing in immediately.
+            // Password is correct — issue an email and/or SMS OTP instead of signing in immediately.
             var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(CultureInfo.InvariantCulture);
             HttpContext.Session.SetString(LoginOtpKey, otp);
             HttpContext.Session.SetString(LoginOtpExpiryKey, DateTime.UtcNow.AddMinutes(5).ToString("O", CultureInfo.InvariantCulture));
             HttpContext.Session.SetString(LoginUserIdKey, user.Id);
             HttpContext.Session.SetString(LoginEmailKey, user.Email ?? email);
+
+            var emailConfigured = _emailOptions.IsConfigured;
+            var smsConfigured = _smsOptions.IsConfigured;
+
+            if (!emailConfigured && !smsConfigured)
+            {
+                // Clearly-labelled local fallback — never presented as a delivered message.
+                _logger.LogWarning("Email and SMS are not configured. Demo login OTP for {Email}: {Otp}", user.Email, otp);
+                HttpContext.Session.SetString(LoginSentKey, "false");
+                HttpContext.Session.SetString(LoginEmailSentKey, "false");
+                HttpContext.Session.SetString(LoginPhoneSentKey, "false");
+                ViewBag.Email = user.Email;
+                ViewBag.Sent = false;
+                ViewBag.EmailSent = false;
+                ViewBag.PhoneSent = false;
+                ViewBag.DemoOtp = otp;
+                return View("LoginOtp");
+            }
 
             var body = "<div dir='rtl' style='font-family:Cairo,sans-serif'>" +
                        "<h3>سَلِّفني — رمز تحقق تسجيل الدخول</h3>" +
@@ -90,18 +121,43 @@ namespace SalefnyMVC.Controllers
                        $"<div style='font-size:28px;font-weight:800;letter-spacing:8px' dir='ltr'>{otp}</div>" +
                        "<p class='text-muted'>إذا لم تطلب تسجيل الدخول، تجاهل هذه الرسالة.</p></div>";
 
-            var sent = await _emailSender.SendEmailAsync(user.Email ?? email, "رمز تحقق تسجيل الدخول - سَلِّفني", body);
-            HttpContext.Session.SetString(LoginSentKey, sent ? "true" : "false");
+            var emailSent = emailConfigured &&
+                            await _emailSender.SendEmailAsync(user.Email ?? email, "رمز تحقق تسجيل الدخول - سَلِّفني", body);
+            if (emailConfigured && !emailSent)
+                _logger.LogWarning("Login OTP email could not be delivered to {Email}.", user.Email);
 
-            if (!sent)
+            var phoneSent = false;
+            if (smsConfigured)
             {
-                // Clearly-labelled local fallback — never presented as a delivered email.
-                _logger.LogWarning("SMTP is not configured. Demo login OTP for {Email}: {Otp}", user.Email, otp);
+                if (SmsPhoneNumber.ToLocal(user.PhoneNumber) is null)
+                {
+                    _logger.LogWarning("SMS is configured but {Email} has no valid mobile number on file.", user.Email);
+                }
+                else
+                {
+                    var sms = await _smsSender.SendSmsAsync(user.PhoneNumber!,
+                        $"رمز الدخول إلى سَلِّفني هو {otp}. صالح 5 دقائق. لا تشاركه مع أحد.");
+                    phoneSent = sms.Success;
+                    if (!sms.Success)
+                        _logger.LogWarning("Login OTP SMS could not be delivered to {Email}: {Error}", user.Email, sms.Error);
+                }
             }
 
+            if (!emailSent && !phoneSent)
+            {
+                ModelState.AddModelError("", "تعذر إرسال رمز التحقق عبر البريد أو الرسائل النصية. حاول مرة أخرى.");
+                return View();
+            }
+
+            HttpContext.Session.SetString(LoginSentKey, "true");
+            HttpContext.Session.SetString(LoginEmailSentKey, emailSent ? "true" : "false");
+            HttpContext.Session.SetString(LoginPhoneSentKey, phoneSent ? "true" : "false");
+
             ViewBag.Email = user.Email;
-            ViewBag.Sent = sent;
-            ViewBag.DemoOtp = sent ? null : otp;
+            ViewBag.Sent = true;
+            ViewBag.EmailSent = emailSent;
+            ViewBag.PhoneSent = phoneSent;
+            ViewBag.DemoOtp = null;
             return View("LoginOtp");
         }
 
@@ -113,6 +169,8 @@ namespace SalefnyMVC.Controllers
 
             ViewBag.Email = HttpContext.Session.GetString(LoginEmailKey);
             ViewBag.Sent = HttpContext.Session.GetString(LoginSentKey) == "true";
+            ViewBag.EmailSent = HttpContext.Session.GetString(LoginEmailSentKey) == "true";
+            ViewBag.PhoneSent = HttpContext.Session.GetString(LoginPhoneSentKey) == "true";
             ViewBag.DemoOtp = ViewBag.Sent ? null : HttpContext.Session.GetString(LoginOtpKey);
             return View();
         }
@@ -123,6 +181,8 @@ namespace SalefnyMVC.Controllers
         {
             ViewBag.Email = HttpContext.Session.GetString(LoginEmailKey);
             ViewBag.Sent = HttpContext.Session.GetString(LoginSentKey) == "true";
+            ViewBag.EmailSent = HttpContext.Session.GetString(LoginEmailSentKey) == "true";
+            ViewBag.PhoneSent = HttpContext.Session.GetString(LoginPhoneSentKey) == "true";
             ViewBag.DemoOtp = ViewBag.Sent ? null : HttpContext.Session.GetString(LoginOtpKey);
 
             var expected = HttpContext.Session.GetString(LoginOtpKey);
@@ -165,6 +225,8 @@ namespace SalefnyMVC.Controllers
             HttpContext.Session.Remove(LoginUserIdKey);
             HttpContext.Session.Remove(LoginEmailKey);
             HttpContext.Session.Remove(LoginSentKey);
+            HttpContext.Session.Remove(LoginEmailSentKey);
+            HttpContext.Session.Remove(LoginPhoneSentKey);
             HttpContext.Session.Remove(LoginReturnUrlKey);
 
             if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))

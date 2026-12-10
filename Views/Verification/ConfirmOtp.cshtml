@@ -2,7 +2,10 @@
     ViewData["Title"] = "تأكيد رمز التحقق";
     ViewData["ActiveAccountTab"] = "Profile";
     var demoOtp = ViewBag.DemoOtp as string;
-    var otpSent = ViewBag.SmsSent is bool s && s;
+    var emailSent = ViewBag.EmailSent is bool e && e;
+    var phoneSent = ViewBag.PhoneSent is bool p && p;
+    var email = ViewBag.OtpEmail as string;
+    var phone = ViewBag.PhoneNumber as string;
 }
 
 <div class="bg-white p-4 rounded-4 shadow-sm mb-5">
@@ -14,15 +17,30 @@
             <i class="fa-solid fa-clock ms-1"></i> بعد إدخال الرمز يصبح طلب الهوية <strong>قيد مراجعة الإدارة</strong>؛ شعار «موثق» لا يظهر قبل الاعتماد.
         </div>
         <p class="text-muted small mb-0">
-            @if (otpSent)
+            @if (emailSent && phoneSent)
             {
                 <text>أرسلنا رمز تحقق من 6 أرقام إلى بريدك الإلكتروني</text>
+                <strong dir="ltr" class="text-dark">@email</strong>
+                <text>وإلى هاتفك</text>
+                <strong dir="ltr" class="text-dark">@phone</strong><text>.</text>
+            }
+            else if (emailSent)
+            {
+                <text>أرسلنا رمز تحقق من 6 أرقام إلى بريدك الإلكتروني</text>
+                <strong dir="ltr" class="text-dark">@email</strong><text>.</text>
+            }
+            else if (phoneSent)
+            {
+                <text>أرسلنا رمز تحقق من 6 أرقام برسالة SMS إلى هاتفك</text>
+                <strong dir="ltr" class="text-dark">@phone</strong><text>.</text>
             }
             else
             {
                 <text>أدخل رمز التحقق المرسل إلى بريدك الإلكتروني</text>
+                <strong dir="ltr" class="text-dark">@email</strong>
+                <text>أو هاتفك</text>
+                <strong dir="ltr" class="text-dark">@phone</strong><text>.</text>
             }
-            <strong dir="ltr" class="text-dark">@ViewBag.OtpEmail</strong>.
         </p>
     </div>
 
@@ -30,7 +48,7 @@
     {
         <div class="alert alert-info small">
             <i class="fa-solid fa-flask ms-1"></i>
-            <strong>وضع تجريبي:</strong> خدمة البريد (SMTP) غير مُعدّة في <code>appsettings.json</code>، لذا لم يُرسل بريد فعلي. يظهر الرمز هنا لمحاكاة الرسالة.
+            <strong>وضع تجريبي:</strong> لم يُعدّ البريد (SMTP) ولا بوابة الرسائل النصية في إعدادات التطبيق، لذا لم تُرسل رسالة فعلية. يظهر الرمز هنا لمحاكاة الرسالة.
             <div class="mt-2 fs-4 fw-bold text-center" dir="ltr" style="letter-spacing: 8px;">@demoOtp</div>
         </div>
     }

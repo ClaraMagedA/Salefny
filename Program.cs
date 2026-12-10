@@ -45,7 +45,11 @@ builder.Services.AddScoped<IRatingService, RatingService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.Configure<SmsGatewayOptions>(builder.Configuration.GetSection("SmsGateway"));
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
-builder.Services.AddHttpClient<ISmsSender, EgyptianSmsSender>();
+builder.Services.AddHttpClient<ISmsSender, SmsGatewaySender>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("SalefnyMVC/1.0");
+});
 
 // 4. Add MVC Controllers and Views
 builder.Services.AddControllersWithViews();
