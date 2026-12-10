@@ -134,13 +134,24 @@ namespace SalefnyMVC.Controllers
             }
 
             var documentName = NormalizeIdentityName(model.DocumentHolderName);
-            var readNameTokens = IdentityNameTokens(model.DocumentHolderName);
-            if (!EgyptianNationalId.NameMatches(readNameTokens, IdentityNameTokens(user.FullName)))
+            var nameCheck = EgyptianNationalId.CheckName(model.DocumentHolderName, user.FullName);
+            if (nameCheck == EgyptianNationalId.NameCheck.Unreadable)
+            {
+                ModelState.AddModelError(nameof(model.DocumentHolderName), "لم نتمكن من قراءة الاسم من المستند. اكتبه كما هو مطبوع على البطاقة.");
+                return View(model);
+            }
+
+            if (nameCheck == EgyptianNationalId.NameCheck.Mismatch)
             {
                 ModelState.AddModelError(nameof(model.DocumentHolderName),
                     $"الاسم المقروء من المستند لا يطابق اسمك في الملف الشخصي ({user.FullName}). يجب أن يحتوي على أسماء ملفك الشخصي (اسمان على الأقل ونصف الأسماء)، ويُسمح باسم إضافي. راجع القراءة أو عدّلها.");
                 return View(model);
             }
+
+            // A profile name written in Latin letters cannot be compared with an Arabic card.
+            // The request is accepted and flagged so an admin checks the card by eye, instead
+            // of the user being blocked from submitting at all.
+            var nameNeedsReview = nameCheck == EgyptianNationalId.NameCheck.DifferentScript;
 
             if (model.DocumentImage == null || model.DocumentImage.Length == 0)
             {
@@ -163,12 +174,27 @@ namespace SalefnyMVC.Controllers
 
             var savedDocumentPath = upload.Path;
 
+            // The expiry is printed on the back of the card, so the back capture is stored too.
+            string? savedBackPath = null;
+            if (model.DocumentImageBack != null && model.DocumentImageBack.Length > 0)
+            {
+                var backUpload = await SaveDocumentImageAsync(model.DocumentImageBack);
+                if (backUpload.Path == null)
+                {
+                    ModelState.AddModelError(nameof(model.DocumentImageBack), backUpload.Error ?? "تعذر حفظ صورة ظهر البطاقة.");
+                    DeleteDocumentImage(savedDocumentPath);
+                    return View(model);
+                }
+                savedBackPath = backUpload.Path;
+            }
+
             // Save the captured document and the data read from it right now. The OTP step
             // only confirms the email; it must not be the step that decides whether the
             // capture is stored, because a lost session or a closed tab used to drop it.
             var verification = await _context.IdentityVerifications
                 .FirstOrDefaultAsync(v => v.UserId == user.Id);
             var previousImagePath = verification?.FrontIdImagePath;
+            var previousBackPath = verification?.BackIdImagePath;
             if (verification == null)
             {
                 verification = new IdentityVerification { UserId = user.Id };
@@ -180,6 +206,8 @@ namespace SalefnyMVC.Controllers
             verification.NationalIdNumber = documentNumber;
             verification.NationalIdExpiryDate = model.ExpiryDate;
             verification.FrontIdImagePath = savedDocumentPath;
+            if (!string.IsNullOrWhiteSpace(savedBackPath)) verification.BackIdImagePath = savedBackPath;
+            verification.NameReviewRequired = nameNeedsReview;
             if (string.IsNullOrWhiteSpace(verification.SelfieImagePath))
                 verification.SelfieImagePath = "/images/verification/selfie-placeholder.svg";
             verification.Status = VerificationStatus.Pending;
@@ -208,6 +236,13 @@ namespace SalefnyMVC.Controllers
                 && previousImagePath.StartsWith("/uploads/verifications/", StringComparison.OrdinalIgnoreCase))
             {
                 DeleteDocumentImage(previousImagePath);
+            }
+
+            if (!string.IsNullOrWhiteSpace(previousBackPath)
+                && !string.Equals(previousBackPath, verification.BackIdImagePath, StringComparison.OrdinalIgnoreCase)
+                && previousBackPath.StartsWith("/uploads/verifications/", StringComparison.OrdinalIgnoreCase))
+            {
+                DeleteDocumentImage(previousBackPath);
             }
 
             _logger.LogInformation("تم حفظ صورة مستند التوثيق للمستخدم {UserId} في {Path}", user.Id, savedDocumentPath);

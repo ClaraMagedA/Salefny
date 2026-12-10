@@ -827,14 +827,21 @@
         return;
       }
       var bonus = bandNearLabel(band, words, /(القومي|الرقم|قومي)/) ? 5 : 0;
-      for (var i = 0; i + 14 <= digits.length; i++) {
-        var window = digits.slice(i, i + 14);
-        var value = window.map(function (token) { return String(token.digit); }).join('');
-        var structure = idScore(value);
-        if (structure <= -1000) continue;
-        var confidence = window.reduce(function (sum, token) { return sum + token.score; }, 0) / 14;
-        candidates.push({ value: value, score: structure + confidence * 12 + bonus, confidence: confidence });
-      }
+      var push = function (list, dropped) {
+        for (var i = 0; i + 14 <= list.length; i++) {
+          var window = list.slice(i, i + 14);
+          var value = window.map(function (token) { return String(token.digit); }).join('');
+          var structure = idScore(value);
+          if (structure <= -1000) continue;
+          var confidence = window.reduce(function (sum, token) { return sum + token.score; }, 0) / 14;
+          candidates.push({
+            value: value,
+            score: structure + confidence * 12 + bonus - dropped * 1.5,
+            confidence: confidence
+          });
+        }
+      };
+      push(digits, 0);
     });
     // the number is printed twice on the front (the field and the box), so both readings
     // vote per position and a single misread digit loses that vote
@@ -859,11 +866,33 @@
 
     var best = pickNumber(candidates);
     if (best.value) {
-      var top = candidates.filter(function (candidate) { return candidate.value === best.value; })
+      // how many separate lines of the card produced this exact value
+      var agreeing = {};
+      bands.forEach(function (band) {
+        if (band.digits.length < 14) return;
+        var value = band.digits.map(function (token) { return String(token.digit); }).join('');
+        if (value.indexOf(best.value) >= 0) agreeing[band.y] = true;
+      });
+      best.support = Object.keys(agreeing).length;
+      best.confidence = candidates.filter(function (candidate) { return candidate.value === best.value; })
         .reduce(function (max, candidate) { return Math.max(max, candidate.confidence || 0); }, 0);
-      best.confidence = top;
+      // a single reading has to be very strong before it is trusted on its own
+      best.confident = !!best.confident && (best.support >= 2 || best.confidence >= 0.72);
     }
     return best;
+  }
+
+  // Drops the shapes that matched a digit worst, for a run that came out a shape or two
+  // longer than the fourteen of the printed number.
+  function trimWeakest(digits, count) {
+    var order = digits.map(function (token, index) { return { index: index, score: token.score }; })
+      .sort(function (a, b) { return a.score - b.score; });
+    var drop = {};
+    for (var k = 0; k < count && k < order.length; k++) {
+      if (order[k].score >= 0.72) break;
+      drop[order[k].index] = true;
+    }
+    return digits.filter(function (token, index) { return !drop[index]; });
   }
 
   function bandNearLabel(band, words, pattern) {
@@ -993,6 +1022,19 @@
 
     var text = texts.join('\n');
     var bands = gate ? [] : readBands(prepared);
+
+    // A card photographed at arm's length has the digits only a few pixels tall. When the
+    // best line is small, its shapes are read again from a larger copy of the photo.
+    var tallest = bands.reduce(function (max, band) {
+      return band.digits.length >= 10 ? Math.max(max, band.digits[0].height) : max;
+    }, 0);
+    if (!gate && tallest && tallest < 26) {
+      var bigger = await prepare(source, Math.min(3200, Math.round(prepared.longSide * 1.6)));
+      var retry = readBands(bigger);
+      var before = numberFromBands(bands, words);
+      var after = numberFromBands(retry, words);
+      if (after.value && (!before.value || (after.confident && !before.confident))) bands = retry;
+    }
 
     var pool = numberCandidates(text, 0);
     var fromText = pickNumber(pool);
