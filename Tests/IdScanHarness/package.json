@@ -1,0 +1,17 @@
+{
+  "name": "salefny-id-scan-harness",
+  "private": true,
+  "type": "module",
+  "description": "Renders synthetic Egyptian national ID cards locally, then runs the ID page's own OCR code over them in headless Chrome.",
+  "scripts": {
+    "cards": "node render-cards.mjs",
+    "test": "node run-scan.mjs",
+    "test:baseline": "node run-scan.mjs --baseline"
+  },
+  "dependencies": {
+    "@tesseract.js-data/ara": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "puppeteer-core": "^23.11.1",
+    "tesseract.js": "5.1.1"
+  }
+}

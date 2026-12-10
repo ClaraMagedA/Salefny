@@ -1,0 +1,225 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Synthetic Egyptian ID card renderer</title>
+<style>html,body{margin:0;background:#111}</style>
+</head>
+<body>
+<canvas id="card"></canvas>
+<script>
+// Draws a stand-in for an Egyptian national ID card (front and back) at ID-1 size,
+// 1011x638 px ~ 300 dpi. Text is real Arabic so the browser shapes it, and the number
+// is printed in Arabic-Indic digits (as on the printed card) or in Latin digits.
+const W = 1011, H = 638;
+
+function arabicDigits(value) {
+  return String(value).replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d)));
+}
+
+function guilloche(ctx, w, h, base) {
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 140; i++) {
+    ctx.strokeStyle = `rgba(${20 + i % 40},${90 + i % 50},${110 + i % 60},0.14)`;
+    ctx.lineWidth = 1 + (i % 3) * 0.4;
+    ctx.beginPath();
+    const amp = 8 + (i % 7) * 3, ph = i * 0.31;
+    for (let x = 0; x <= w; x += 4) {
+      const y = h * 0.5 + Math.sin(x / 60 + ph) * amp + Math.sin(x / 17 + ph * 2) * 3;
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  for (let i = 0; i < 40; i++) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(i * 26 + 7, 0);
+    ctx.lineTo(i * 26 + 47, h);
+    ctx.stroke();
+  }
+}
+
+// label right-aligned in its own column, value right-aligned in the column to its left
+function field(ctx, label, value, labelRightX, valueRightX, y, labelSize, valueSize) {
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#123f2e';
+  ctx.font = `bold ${labelSize}px "Noto Naskh Arabic"`;
+  ctx.fillText(label, labelRightX, y);
+  ctx.fillStyle = '#101a15';
+  ctx.font = `bold ${valueSize}px "Noto Naskh Arabic"`;
+  ctx.fillText(value, valueRightX, y + 2);
+}
+
+function drawFront(ctx, o) {
+  const num = o.arabic ? arabicDigits(o.number) : o.number;
+  guilloche(ctx, W, H, '#dfeee4');
+  ctx.fillStyle = '#0d5c3f';
+  ctx.fillRect(0, 0, W, 64);
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 30px "Noto Naskh Arabic"';
+  ctx.fillText('جمهورية مصر العربية', W / 2, 24);
+  ctx.font = 'bold 22px "Noto Naskh Arabic"';
+  ctx.fillText('بطاقة تحقيق الشخصية', W / 2, 50);
+
+  // emblem + photo box + chip
+  ctx.fillStyle = '#c9a227';
+  ctx.beginPath();
+  ctx.arc(112, 132, 42, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = '#8c6d12';
+  ctx.font = 'bold 16px "Noto Naskh Arabic"';
+  ctx.fillText('شعار', 112, 134);
+  ctx.fillStyle = '#cfd8d2';
+  ctx.fillRect(40, 200, 140, 176);
+  ctx.strokeStyle = '#5b6b60';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(40, 200, 140, 176);
+  ctx.fillStyle = '#8d9a92';
+  ctx.font = '15px "Noto Naskh Arabic"';
+  ctx.fillText('الصورة', 110, 292);
+  ctx.fillStyle = '#c8b273';
+  ctx.fillRect(790, 110, 66, 48);
+  ctx.strokeStyle = '#8a7440';
+  ctx.strokeRect(790, 110, 66, 48);
+
+  const labelX = W - 40, valueX = 690;
+  let y = 106;
+  field(ctx, 'الرقم القومي', num, labelX, valueX, y, 19, 26); y += 56;
+  field(ctx, 'الاسم', o.name, labelX, valueX, y, 19, 24); y += 56;
+  field(ctx, 'العنوان', o.address, labelX, valueX, y, 19, 22); y += 56;
+  field(ctx, 'تاريخ الميلاد', o.arabic ? arabicDigits(o.birth) : o.birth, labelX, valueX, y, 19, 22); y += 56;
+  field(ctx, 'محل الميلاد', o.place, labelX, valueX, y, 19, 22);
+
+  // the number printed again inside a frame, as on the printed card
+  ctx.strokeStyle = '#0d5c3f';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(250, 470, 520, 56);
+  ctx.fillStyle = '#0b1b12';
+  ctx.font = 'bold 34px "Noto Naskh Arabic"';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(num, 510, 500);
+  ctx.font = 'bold 16px "Noto Naskh Arabic"';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#123f2e';
+  ctx.fillText('رقم البطاقة', W - 40, 552);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#101a15';
+  ctx.font = 'bold 19px "Noto Naskh Arabic"';
+  ctx.fillText(o.cardNumber, 300, 552);
+  return ctx.canvas;
+}
+
+function drawBack(ctx, o) {
+  const num = o.arabic ? arabicDigits(o.number) : o.number;
+  const expiry = o.arabic ? arabicDigits(o.expiry) : o.expiry;
+  guilloche(ctx, W, H, '#e6ece2');
+  ctx.fillStyle = '#0d5c3f';
+  ctx.fillRect(0, 0, W, 56);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 26px "Noto Naskh Arabic"';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('الجمهورية العربية المصرية', W / 2, 28);
+
+  const labelX = W - 50, valueX = 660;
+  let y = 110;
+  field(ctx, 'الديانة', o.religion, labelX, valueX, y, 20, 24); y += 66;
+  field(ctx, 'الحالة الاجتماعية', o.marital, labelX, valueX, y, 20, 24); y += 66;
+  field(ctx, 'الوظيفة', o.job, labelX, valueX, y, 20, 24); y += 66;
+  field(ctx, 'محل الإصدار', o.issuer, labelX, valueX, y, 20, 24); y += 66;
+  field(ctx, 'تاريخ الانتهاء', expiry, labelX, valueX, y, 20, 26);
+
+  ctx.fillStyle = '#111';
+  for (let x = 120; x < 560; x += 6) ctx.fillRect(x, H - 120, 3, 40 + (x % 17));
+  ctx.fillStyle = '#123f2e';
+  ctx.font = 'bold 18px "Noto Naskh Arabic"';
+  ctx.textAlign = 'center';
+  ctx.fillText(num, 340, H - 30);
+  return ctx.canvas;
+}
+
+window.renderCard = function (kind, opts) {
+  const canvas = document.getElementById('card');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (kind === 'front') drawFront(ctx, opts); else drawBack(ctx, opts);
+  return canvas.toDataURL('image/png');
+};
+
+// Puts the card on a desk, slightly rotated, with uneven light, then shrinks it to a
+// phone-photo size. This is the "photo of a card with a phone" case.
+window.renderPhoto = function (dataUrl, outWidth, jpegQuality) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const pad = 0.16;
+      const desk = document.createElement('canvas');
+      desk.width = Math.round(img.width * (1 + pad * 2));
+      desk.height = Math.round(img.height * (1 + pad * 2));
+      const ctx = desk.getContext('2d');
+      ctx.fillStyle = '#3a3330';
+      ctx.fillRect(0, 0, desk.width, desk.height);
+      for (let i = 0; i < 4000; i++) {
+        ctx.fillStyle = `rgba(${90 + Math.random() * 40},${80 + Math.random() * 30},${70 + Math.random() * 30},0.25)`;
+        ctx.fillRect(Math.random() * desk.width, Math.random() * desk.height, 2, 2);
+      }
+      ctx.save();
+      ctx.translate(desk.width / 2, desk.height / 2);
+      ctx.rotate(-2.2 * Math.PI / 180);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      ctx.restore();
+      const light = ctx.createRadialGradient(desk.width * 0.35, desk.height * 0.3, 50,
+        desk.width * 0.5, desk.height * 0.5, desk.width * 0.8);
+      light.addColorStop(0, 'rgba(255,240,210,0.18)');
+      light.addColorStop(1, 'rgba(0,0,0,0.35)');
+      ctx.fillStyle = light;
+      ctx.fillRect(0, 0, desk.width, desk.height);
+
+      const out = document.createElement('canvas');
+      const scale = outWidth / desk.width;
+      out.width = outWidth;
+      out.height = Math.round(desk.height * scale);
+      out.getContext('2d').drawImage(desk, 0, 0, out.width, out.height);
+      resolve(out.toDataURL('image/jpeg', jpegQuality));
+    };
+    img.src = dataUrl;
+  });
+};
+
+// One photo that has the front above the back, the way people usually send both sides.
+window.stackTwo = function (topUrl, bottomUrl, outWidth) {
+  return new Promise(resolve => {
+    const top = new Image(), bottom = new Image();
+    let loaded = 0;
+    const draw = () => {
+      if (++loaded < 2) return;
+      const pad = 40;
+      const width = outWidth - pad * 2;
+      const topHeight = Math.round(top.height * width / top.width);
+      const bottomHeight = Math.round(bottom.height * width / bottom.width);
+      const out = document.createElement('canvas');
+      out.width = outWidth;
+      out.height = topHeight + bottomHeight + pad * 3;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#2b2724';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(top, pad, pad, width, topHeight);
+      ctx.drawImage(bottom, pad, pad * 2 + topHeight, width, bottomHeight);
+      resolve(out.toDataURL('image/jpeg', 0.82));
+    };
+    top.onload = draw;
+    bottom.onload = draw;
+    top.src = topUrl;
+    bottom.src = bottomUrl;
+  });
+};
+</script>
+</body>
+</html>
