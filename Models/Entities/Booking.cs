@@ -47,6 +47,26 @@ namespace SalefnyMVC.Models.Entities
         [MaxLength(200)]
         public string? PaymentReference { get; set; }
 
+        // Structured payment proof entered by the renter and checked by an admin before
+        // the owner is allowed to approve a non-cash booking.
+        [MaxLength(50)]
+        public string? PaymentSender { get; set; }
+
+        [MaxLength(100)]
+        public string? PaymentTransactionId { get; set; }
+
+        [MaxLength(300)]
+        public string? PaymentReceiptPath { get; set; }
+
+        public PaymentVerificationStatus PaymentVerificationStatus { get; set; } = PaymentVerificationStatus.NotRequired;
+
+        public string? PaymentVerifiedByUserId { get; set; }
+
+        public DateTime? PaymentVerifiedAt { get; set; }
+
+        [MaxLength(300)]
+        public string? PaymentRejectionReason { get; set; }
+
         public bool IsDelivered { get; set; } = false;
 
         public DateTime? DeliveredAt { get; set; }

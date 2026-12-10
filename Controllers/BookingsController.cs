@@ -15,16 +15,19 @@ namespace Salefny.Controllers
         private readonly SalefnyDbContext _context;
         private readonly INotificationService _notifications;
         private readonly IEscrowService _escrow;
+        private readonly IWebHostEnvironment _environment;
         private static readonly string[] AllowedDeliveryMethods = { "Handover", "Courier" };
         private static readonly string[] AllowedPaymentMethods = { "InstaPay", "OPay", "VodafoneCash", "BankCard", BusinessRules.CashOnDelivery };
         public BookingsController(
             SalefnyDbContext context,
             INotificationService notifications,
-            IEscrowService escrow)
+            IEscrowService escrow,
+            IWebHostEnvironment environment)
         {
             _context = context;
             _notifications = notifications;
             _escrow = escrow;
+            _environment = environment;
         }
 
         [HttpGet]
@@ -60,6 +63,8 @@ namespace Salefny.Controllers
             ViewBag.PaymentMethod = TempData["PaymentMethod"] as string ?? string.Empty;
             ViewBag.DeliveryDetails = TempData["DeliveryDetails"] as string ?? string.Empty;
             ViewBag.PaymentReference = TempData["PaymentReference"] as string ?? string.Empty;
+            ViewBag.PaymentSender = TempData["PaymentSender"] as string ?? string.Empty;
+            ViewBag.PaymentTransactionId = TempData["PaymentTransactionId"] as string ?? string.Empty;
             ViewBag.RenterNote = TempData["RenterNote"] as string ?? string.Empty;
             return View(item);
         }
@@ -73,7 +78,9 @@ namespace Salefny.Controllers
             string? deliveryMethod,
             string? deliveryDetails,
             string? paymentMethod,
-            string? paymentReference,
+            string? paymentSender,
+            string? paymentTransactionId,
+            IFormFile? paymentReceipt,
             string? renterNote)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -93,20 +100,20 @@ namespace Salefny.Controllers
             if (endDate.Date < startDate.Date)
             {
                 TempData["Error"] = "يجب أن يكون تاريخ الإرجاع في تاريخ الاستلام أو بعده.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
             }
 
             if (!BusinessRules.IsWithinAdvanceWindow(startDate, DateTime.Today))
             {
                 TempData["Error"] = $"يجب أن يكون تاريخ الاستلام اليوم أو خلال {BusinessRules.MaxAdvanceDays} يوماً قادماً.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
             }
 
             var days = BusinessRules.RentalDays(startDate, endDate);
             if (days < BusinessRules.MinBookingDays || days > BusinessRules.MaxBookingDays)
             {
                 TempData["Error"] = $"مدة الحجز يجب أن تكون بين {BusinessRules.MinBookingDays} و{BusinessRules.MaxBookingDays} يوماً (يوم الاستلام محسوب ضمن المدة).";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
             }
 
             if (item.OwnerId == userId)
@@ -124,13 +131,13 @@ namespace Salefny.Controllers
             if (deliveryMethod == null || !AllowedDeliveryMethods.Contains(deliveryMethod))
             {
                 TempData["Error"] = "يرجى اختيار طريقة تسليم واضحة.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
             }
 
             if (paymentMethod == null || !AllowedPaymentMethods.Contains(paymentMethod))
             {
                 TempData["Error"] = "يرجى اختيار طريقة دفع متاحة وإدخال بياناتها.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
             }
 
             if (string.IsNullOrWhiteSpace(deliveryDetails))
@@ -138,27 +145,94 @@ namespace Salefny.Controllers
                 TempData["Error"] = deliveryMethod == "Courier"
                     ? "يرجى إدخال العنوان الذي سيُرسل إليه الغرض مع مندوب التوصيل."
                     : "يرجى تحديد مكان المقابلة لاستلام الغرض.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
             }
 
-            if (paymentMethod != BusinessRules.CashOnDelivery && string.IsNullOrWhiteSpace(paymentReference))
-            {
-                TempData["Error"] = "يرجى إدخال رقم العملية أو بيانات التحويل التي تؤكد الدفع.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
-            }
-
-            if (paymentMethod == "BankCard" && BusinessRules.ContainsCardNumber(paymentReference))
-            {
-                TempData["Error"] = "لا تُدخل رقم البطاقة الكامل. يكفي آخر 4 أرقام.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, null, renterNote);
-            }
-
-
-
-                if (renterNote != null && renterNote.Length > 500)
+            if (renterNote != null && renterNote.Length > 500)
             {
                 TempData["Error"] = "ملاحظة المستأجر يجب ألا تتجاوز 500 حرف.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
+            }
+
+            var isCashPayment = paymentMethod == BusinessRules.CashOnDelivery;
+            string? normalizedSender = null;
+            string? normalizedTransactionId = null;
+            string? receiptPath = null;
+
+            if (!isCashPayment)
+            {
+                // The sender identifies where the transfer came from. Wallets must be a
+                // real Egyptian mobile; InstaPay may be a mobile or an IPA address.
+                if (paymentMethod is "VodafoneCash" or "OPay")
+                {
+                    var sender = PaymentProofValidator.ValidateWalletSender(paymentSender);
+                    if (!sender.Valid)
+                    {
+                        TempData["Error"] = sender.Error;
+                        return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
+                    }
+                    normalizedSender = sender.Normalized;
+                }
+                else if (paymentMethod == "InstaPay")
+                {
+                    var sender = PaymentProofValidator.ValidateInstaPaySender(paymentSender);
+                    if (!sender.Valid)
+                    {
+                        TempData["Error"] = sender.Error;
+                        return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
+                    }
+                    normalizedSender = sender.Normalized;
+                }
+                else
+                {
+                    normalizedSender = string.IsNullOrWhiteSpace(paymentSender) ? null : paymentSender.Trim();
+                    if (normalizedSender != null && normalizedSender.Length > 50)
+                    {
+                        TempData["Error"] = "بيانات المرسل طويلة جداً. اكتب الاسم أو آخر 4 أرقام فقط.";
+                        return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
+                    }
+                }
+
+                var transaction = PaymentProofValidator.ValidateTransactionId(paymentTransactionId, normalizedSender ?? paymentSender);
+                if (!transaction.Valid)
+                {
+                    TempData["Error"] = transaction.Error;
+                    return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, transaction.Normalized, renterNote);
+                }
+                normalizedTransactionId = transaction.Normalized;
+
+                if (paymentMethod == "BankCard"
+                    && (BusinessRules.ContainsCardNumber(paymentTransactionId) || BusinessRules.ContainsCardNumber(paymentSender)))
+                {
+                    TempData["Error"] = "لا تُدخل رقم البطاقة الكامل. يكفي رقم العملية وآخر 4 أرقام.";
+                    return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, null, null, renterNote);
+                }
+
+                // A transaction id is a one-time proof. Reusing it on another booking is
+                // exactly the shortcut this check exists to stop.
+                var transactionUsed = await _context.Bookings.AnyAsync(b =>
+                    b.PaymentTransactionId == normalizedTransactionId &&
+                    b.Status != BookingStatus.Cancelled &&
+                    b.Status != BookingStatus.Rejected);
+                if (transactionUsed)
+                {
+                    TempData["Error"] = "رقم العملية هذا مستخدم في حجز آخر. استخدم رقم العملية الحقيقي الخاص بهذا التحويل.";
+                    return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
+                }
+
+                if (paymentReceipt == null || paymentReceipt.Length == 0)
+                {
+                    TempData["Error"] = "أرفق صورة إيصال التحويل حتى تتمكن الإدارة من تأكيد أن العملية تمت فعلاً.";
+                    return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
+                }
+
+                var receipt = await SavePaymentReceiptAsync(paymentReceipt);
+                if (receipt.Path == null)
+                {
+                    TempData["Error"] = receipt.Error ?? "تعذر حفظ صورة إيصال التحويل.";
+                    return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
+                }
+                receiptPath = receipt.Path;
             }
 
             var candidateBookings = await _context.Bookings
@@ -178,8 +252,9 @@ namespace Salefny.Controllers
                 BusinessRules.DatesOverlap(startDate, endDate, a.StartDate, a.EndDate));
             if (overlappingBooking || overlappingBlock)
             {
+                DeletePaymentReceipt(receiptPath);
                 TempData["Error"] = "النافذة المختارة تتعارض مع فترة محجوزة. راجع حالة التوفر واختر فترة أخرى.";
-                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentReference, renterNote);
+                return BackToCreate(itemId, startDate, endDate, deliveryMethod, deliveryDetails, paymentMethod, paymentSender, paymentTransactionId, renterNote);
             }
 
             var booking = new Booking
@@ -194,15 +269,32 @@ namespace Salefny.Controllers
                 DeliveryMethod = deliveryMethod,
                 DeliveryDetails = deliveryDetails.Trim(),
                 PaymentMethod = paymentMethod,
-                PaymentReference = paymentMethod == BusinessRules.CashOnDelivery ? null : paymentReference?.Trim(),
-
+                PaymentReference = isCashPayment
+                    ? null
+                    : PaymentProofValidator.BuildReference(paymentMethod, normalizedSender, normalizedTransactionId),
+                PaymentSender = normalizedSender,
+                PaymentTransactionId = normalizedTransactionId,
+                PaymentReceiptPath = receiptPath,
+                PaymentVerificationStatus = isCashPayment
+                    ? PaymentVerificationStatus.NotRequired
+                    : PaymentVerificationStatus.PendingVerification,
                 RenterNote = string.IsNullOrWhiteSpace(renterNote) ? null : renterNote.Trim()
             };
 
             _context.Bookings.Add(booking);
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                DeletePaymentReceipt(receiptPath);
+                throw;
+            }
 
-            TempData["Success"] = "تم إنشاء طلب الحجز. سيُراجع المالك الطلب، ثم تظهر حالة التسليم والفحص هنا.";
+            TempData["Success"] = isCashPayment
+                ? "تم إنشاء طلب الحجز. سيُراجع المالك الطلب، ثم تظهر حالة التسليم والفحص هنا."
+                : "تم إنشاء طلب الحجز مع إثبات التحويل. ستتحقق الإدارة من الإيصال قبل أن يبدأ المالك التنفيذ.";
             return RedirectToAction("MyBookings");
         }
 
@@ -278,13 +370,19 @@ namespace Salefny.Controllers
                 return RedirectToAction("OwnerRequests");
             }
 
+            var isCashPayment = string.Equals(booking.PaymentMethod, BusinessRules.CashOnDelivery, StringComparison.OrdinalIgnoreCase);
+            if (!isCashPayment && booking.PaymentVerificationStatus != PaymentVerificationStatus.Verified)
+            {
+                TempData["Error"] = "لم يتم تأكيد التحويل بعد. يجب أن تعتمد الإدارة إيصال الدفع قبل قبول الطلب.";
+                return RedirectToAction("OwnerRequests");
+            }
+
             booking.Status = BookingStatus.Approved;
             booking.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
             // Cash on delivery has not been paid yet, so nothing can be held in escrow at
             // this point. The deposit is collected when the item is handed over.
-            var isCashPayment = string.Equals(booking.PaymentMethod, BusinessRules.CashOnDelivery, StringComparison.OrdinalIgnoreCase);
             if (isCashPayment)
                 await _escrow.MarkPendingCashAsync(booking.Id, userId);
             else
@@ -341,6 +439,86 @@ namespace Salefny.Controllers
             await _notifications.NotifyAsync(booking.RenterId,
               $"رفض مالك الغرض طلب الحجز رقم {booking.Id}.{PaidAmountNote(booking)}", "booking", "/Bookings/MyBookings");
             TempData["Success"] = "تم رفض طلب الاستعارة.";
+            return RedirectToAction("OwnerRequests");
+        }
+
+        /// <summary>
+        /// The owner checks the transfer proof (sender, transaction id, receipt) before
+        /// accepting the request. Admins review the same proof from their own queue.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyPayment(int id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Challenge();
+
+            var booking = await _context.Bookings
+                .Include(b => b.Item)
+                .FirstOrDefaultAsync(b => b.Id == id && b.Item.OwnerId == userId);
+            if (booking == null) return NotFound();
+
+            if (booking.PaymentVerificationStatus != PaymentVerificationStatus.PendingVerification)
+            {
+                TempData["Error"] = booking.PaymentVerificationStatus == PaymentVerificationStatus.Verified
+                    ? "تم اعتماد إثبات التحويل لهذا الحجز بالفعل."
+                    : "لا يوجد إثبات تحويل بانتظار المراجعة على هذا الحجز.";
+                return RedirectToAction("OwnerRequests");
+            }
+
+            if (booking.Status != BookingStatus.Pending && booking.Status != BookingStatus.Approved)
+            {
+                TempData["Error"] = "لا يمكن اعتماد الدفع لحجز مرفوض أو ملغي.";
+                return RedirectToAction("OwnerRequests");
+            }
+
+            booking.PaymentVerificationStatus = PaymentVerificationStatus.Verified;
+            booking.PaymentVerifiedByUserId = userId;
+            booking.PaymentVerifiedAt = DateTime.UtcNow;
+            booking.PaymentRejectionReason = null;
+            booking.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            await _notifications.NotifyAsync(booking.RenterId,
+                $"تم تأكيد تحويل الدفع للحجز رقم {booking.Id}. يمكن الآن اعتماد الحجز.",
+                "booking", "/Bookings/MyBookings");
+
+            TempData["Success"] = "تم اعتماد إثبات التحويل. يمكنك الآن قبول طلب الحجز.";
+            return RedirectToAction("OwnerRequests");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RejectPayment(int id, string? reason)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Challenge();
+
+            var booking = await _context.Bookings
+                .Include(b => b.Item)
+                .FirstOrDefaultAsync(b => b.Id == id && b.Item.OwnerId == userId);
+            if (booking == null) return NotFound();
+
+            if (booking.PaymentVerificationStatus != PaymentVerificationStatus.PendingVerification)
+            {
+                TempData["Error"] = "لا يوجد إثبات تحويل بانتظار المراجعة على هذا الحجز.";
+                return RedirectToAction("OwnerRequests");
+            }
+
+            booking.PaymentVerificationStatus = PaymentVerificationStatus.Rejected;
+            booking.PaymentRejectionReason = string.IsNullOrWhiteSpace(reason)
+                ? "لم يتم تأكيد التحويل."
+                : reason.Trim()[..Math.Min(reason.Trim().Length, 300)];
+            booking.PaymentVerifiedByUserId = userId;
+            booking.PaymentVerifiedAt = DateTime.UtcNow;
+            booking.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            await _notifications.NotifyAsync(booking.RenterId,
+                $"لم يتم تأكيد تحويل الدفع للحجز رقم {booking.Id}: {booking.PaymentRejectionReason}",
+                "booking", "/Bookings/MyBookings");
+
+            TempData["Success"] = "تم رفض إثبات التحويل وإبلاغ المستأجر بالسبب.";
             return RedirectToAction("OwnerRequests");
         }
 
@@ -404,6 +582,70 @@ namespace Salefny.Controllers
         }
 
 
+        private async Task<(string? Path, string? Error)> SavePaymentReceiptAsync(IFormFile file)
+        {
+            if (file.Length == 0) return (null, "صورة الإيصال فارغة.");
+            if (file.Length > 5 * 1024 * 1024) return (null, "حجم صورة الإيصال يجب ألا يتجاوز 5 ميجابايت.");
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+                return (null, "يرجى استخدام صورة إيصال بصيغة JPG أو PNG أو WebP.");
+
+            var header = new byte[12];
+            await using (var probe = file.OpenReadStream())
+            {
+                var read = 0;
+                while (read < header.Length)
+                {
+                    var n = await probe.ReadAsync(header.AsMemory(read, header.Length - read));
+                    if (n == 0) break;
+                    read += n;
+                }
+            }
+            if (!EgyptianNationalId.HasImageSignature(header, extension))
+                return (null, "الملف ليس صورة إيصال صحيحة. ارفع صورة واضحة للتحويل.");
+
+            var webRoot = _environment.WebRootPath;
+            if (string.IsNullOrWhiteSpace(webRoot))
+                webRoot = Path.Combine(_environment.ContentRootPath, "wwwroot");
+
+            var folderName = Guid.NewGuid().ToString("N");
+            var folder = Path.Combine(webRoot, "uploads", "payment-receipts", folderName);
+            Directory.CreateDirectory(folder);
+
+            var fileName = "receipt" + extension;
+            var relativePath = $"/uploads/payment-receipts/{folderName}/{fileName}";
+
+            try
+            {
+                using var stream = new FileStream(Path.Combine(folder, fileName), FileMode.Create);
+                await file.CopyToAsync(stream);
+                return (relativePath, null);
+            }
+            catch
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                return (null, "تعذر حفظ صورة الإيصال. حاول مرة أخرى.");
+            }
+        }
+
+        private void DeletePaymentReceipt(string? relativePath)
+        {
+            if (string.IsNullOrWhiteSpace(relativePath)) return;
+
+            var webRoot = _environment.WebRootPath;
+            if (string.IsNullOrWhiteSpace(webRoot))
+                webRoot = Path.Combine(_environment.ContentRootPath, "wwwroot");
+
+            var fullPath = Path.Combine(webRoot, relativePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            if (!System.IO.File.Exists(fullPath)) return;
+
+            System.IO.File.Delete(fullPath);
+            var folder = Path.GetDirectoryName(fullPath);
+            if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+                Directory.Delete(folder);
+        }
+
         private static string PaidAmountNote(Booking booking)
              => string.Equals(booking.PaymentMethod,
                  BusinessRules.CashOnDelivery, StringComparison.OrdinalIgnoreCase)
@@ -417,13 +659,15 @@ namespace Salefny.Controllers
             string? deliveryMethod,
             string? deliveryDetails,
             string? paymentMethod,
-            string? paymentReference,
+            string? paymentSender,
+            string? paymentTransactionId,
             string? renterNote)
         {
             TempData["DeliveryMethod"] = deliveryMethod ?? string.Empty;
             TempData["DeliveryDetails"] = deliveryDetails ?? string.Empty;
             TempData["PaymentMethod"] = paymentMethod ?? string.Empty;
-            TempData["PaymentReference"] = paymentReference ?? string.Empty;
+            TempData["PaymentSender"] = paymentSender ?? string.Empty;
+            TempData["PaymentTransactionId"] = paymentTransactionId ?? string.Empty;
             TempData["RenterNote"] = renterNote ?? string.Empty;
             return RedirectToAction("Create", new { itemId, startDate, endDate });
         }

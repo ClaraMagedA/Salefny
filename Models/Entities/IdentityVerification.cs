@@ -37,6 +37,12 @@ namespace SalefnyMVC.Models.Entities
         [Required]
         public string FrontIdImagePath { get; set; }
 
+        // Back side of the document. The expiry date is normally printed here, so a
+        // submission is only complete when both sides were captured. Nullable because
+        // rows created before the back-side requirement have no file yet.
+        [MaxLength(300)]
+        public string? BackIdImagePath { get; set; }
+
         [Required]
         public string SelfieImagePath { get; set; }
 

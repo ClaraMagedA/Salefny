@@ -12,6 +12,9 @@
     var activeDisputes = User.Identity?.IsAuthenticated == true
         ? await Db.DisputeLogs.CountAsync(d => !d.IsResolved)
         : 0;
+    var pendingPayments = User.Identity?.IsAuthenticated == true
+        ? await Db.Bookings.CountAsync(b => b.PaymentVerificationStatus == PaymentVerificationStatus.PendingVerification)
+        : 0;
 }
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -210,6 +213,13 @@
                 @if (pendingListingReviews > 0)
                 {
                     <span class="badge bg-warning text-dark ms-auto">@pendingListingReviews</span>
+                }
+            </a>
+            <a asp-controller="Admin" asp-action="Payments" class="admin-link @(ViewData["AdminActive"]?.ToString() == "Payments" ? "active" : "")">
+                <i class="fa-solid fa-receipt"></i> مراجعة التحويلات
+                @if (pendingPayments > 0)
+                {
+                    <span class="badge bg-warning text-dark ms-auto">@pendingPayments</span>
                 }
             </a>
             <a asp-controller="Admin" asp-action="Categories" class="admin-link @(ViewData["AdminActive"]?.ToString() == "Categories" ? "active" : "")">

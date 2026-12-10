@@ -528,6 +528,100 @@ namespace Salefny.Controllers
         }
 
         // ------------------------------------------------------------------
+        // Manual transfer proofs
+        // ------------------------------------------------------------------
+        public async Task<IActionResult> Payments()
+        {
+            ViewData["AdminActive"] = "Payments";
+            ViewData["Title"] = "مراجعة تحويلات الحجوزات";
+
+            var bookings = await _context.Bookings
+                .Include(b => b.Item).ThenInclude(i => i.Owner)
+                .Include(b => b.Renter)
+                .Where(b => b.PaymentVerificationStatus != PaymentVerificationStatus.NotRequired)
+                .OrderBy(b => b.PaymentVerificationStatus == PaymentVerificationStatus.PendingVerification ? 0 : 1)
+                .ThenByDescending(b => b.Id)
+                .ToListAsync();
+
+            return View(bookings);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyPayment(int id)
+        {
+            var booking = await _context.Bookings
+                .Include(b => b.Item)
+                .Include(b => b.Renter)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
+            if (booking == null || booking.PaymentVerificationStatus != PaymentVerificationStatus.PendingVerification)
+            {
+                TempData["AdminError"] = "لا يوجد إثبات تحويل بانتظار المراجعة على هذا الحجز.";
+                return RedirectToAction(nameof(Payments));
+            }
+
+            if (booking.Status is BookingStatus.Cancelled or BookingStatus.Rejected)
+            {
+                TempData["AdminError"] = "لا يمكن اعتماد الدفع لحجز مرفوض أو ملغي.";
+                return RedirectToAction(nameof(Payments));
+            }
+
+            booking.PaymentVerificationStatus = PaymentVerificationStatus.Verified;
+            booking.PaymentVerifiedByUserId = CurrentAdminId;
+            booking.PaymentVerifiedAt = DateTime.UtcNow;
+            booking.PaymentRejectionReason = null;
+            booking.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            await _notifications.NotifyAsync(booking.RenterId,
+                $"تحققت الإدارة من تحويل الدفع للحجز رقم {booking.Id}. يمكن للمالك الآن اعتماد الحجز.",
+                "booking", "/Bookings/MyBookings");
+
+            if (booking.Item?.OwnerId is string ownerId)
+            {
+                await _notifications.NotifyAsync(ownerId,
+                    $"تم تأكيد تحويل الدفع للحجز رقم {booking.Id}. يمكنك قبول الطلب الآن.",
+                    "booking", "/Bookings/OwnerRequests");
+            }
+
+            TempData["AdminMessage"] = "تم اعتماد إثبات التحويل.";
+            return RedirectToAction(nameof(Payments));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RejectPayment(int id, string? adminNote)
+        {
+            var booking = await _context.Bookings
+                .Include(b => b.Item)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
+            if (booking == null || booking.PaymentVerificationStatus != PaymentVerificationStatus.PendingVerification)
+            {
+                TempData["AdminError"] = "لا يوجد إثبات تحويل بانتظار المراجعة على هذا الحجز.";
+                return RedirectToAction(nameof(Payments));
+            }
+
+            var reason = string.IsNullOrWhiteSpace(adminNote)
+                ? "لم يتم تأكيد التحويل بعد مراجعة الإيصال."
+                : adminNote.Trim();
+            booking.PaymentVerificationStatus = PaymentVerificationStatus.Rejected;
+            booking.PaymentRejectionReason = reason[..Math.Min(reason.Length, 300)];
+            booking.PaymentVerifiedByUserId = CurrentAdminId;
+            booking.PaymentVerifiedAt = DateTime.UtcNow;
+            booking.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            await _notifications.NotifyAsync(booking.RenterId,
+                $"لم تتمكن الإدارة من تأكيد تحويل الدفع للحجز رقم {booking.Id}: {booking.PaymentRejectionReason}",
+                "booking", "/Bookings/MyBookings");
+
+            TempData["AdminMessage"] = "تم رفض إثبات التحويل وإخطار المستأجر.";
+            return RedirectToAction(nameof(Payments));
+        }
+
+        // ------------------------------------------------------------------
         // Disputes
         // ------------------------------------------------------------------
         public async Task<IActionResult> Disputes(bool showResolved = false)

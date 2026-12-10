@@ -134,17 +134,29 @@ namespace SalefnyMVC.Controllers
             }
 
             var documentName = NormalizeIdentityName(model.DocumentHolderName);
-            var readNameTokens = IdentityNameTokens(model.DocumentHolderName);
-            if (!EgyptianNationalId.NameMatches(readNameTokens, IdentityNameTokens(user.FullName)))
+            if (isNationalId && !IdentityNameMatcher.ContainsArabic(documentName))
             {
                 ModelState.AddModelError(nameof(model.DocumentHolderName),
-                    $"الاسم المقروء من المستند لا يطابق اسمك في الملف الشخصي ({user.FullName}). يجب أن يحتوي على أسماء ملفك الشخصي (اسمان على الأقل ونصف الأسماء)، ويُسمح باسم إضافي. راجع القراءة أو عدّلها.");
+                    "الاسم المقروء من بطاقة الرقم القومي يجب أن يكون بالعربية. أعد التقاط الصورة أو اكتب الاسم العربي الظاهر على البطاقة.");
+                return View(model);
+            }
+
+            if (!IdentityNameMatcher.Matches(model.DocumentHolderName, user.FullName))
+            {
+                ModelState.AddModelError(nameof(model.DocumentHolderName),
+                    $"الاسم المقروء من المستند لا يطابق اسمك في الملف الشخصي ({user.FullName}). يجب أن يحتوي على أسماء ملفك الشخصي (اسمان على الأقل)، ويُسمح باسم إضافي. راجع القراءة أو عدّلها.");
                 return View(model);
             }
 
             if (model.DocumentImage == null || model.DocumentImage.Length == 0)
             {
-                ModelState.AddModelError(nameof(model.DocumentImage), "يرجى التقاط صورة واضحة للمستند أو اختيار صورة منه.");
+                ModelState.AddModelError(nameof(model.DocumentImage), "يرجى التقاط صورة واضحة لوجه المستند (الأمامي).");
+                return View(model);
+            }
+
+            if (model.BackDocumentImage == null || model.BackDocumentImage.Length == 0)
+            {
+                ModelState.AddModelError(nameof(model.BackDocumentImage), "يرجى التقاط صورة ظهر المستند (الخلفي) لقراءة تاريخ الانتهاء.");
                 return View(model);
             }
 
@@ -154,14 +166,23 @@ namespace SalefnyMVC.Controllers
                 return View(model);
             }
 
-            var upload = await SaveDocumentImageAsync(model.DocumentImage);
-            if (upload.Path == null)
+            var frontUpload = await SaveDocumentImageAsync(model.DocumentImage, "front");
+            if (frontUpload.Path == null)
             {
-                ModelState.AddModelError(nameof(model.DocumentImage), upload.Error ?? "تعذر حفظ صورة المستند.");
+                ModelState.AddModelError(nameof(model.DocumentImage), frontUpload.Error ?? "تعذر حفظ صورة وجه المستند.");
                 return View(model);
             }
 
-            var savedDocumentPath = upload.Path;
+            var backUpload = await SaveDocumentImageAsync(model.BackDocumentImage, "back");
+            if (backUpload.Path == null)
+            {
+                DeleteDocumentImage(frontUpload.Path);
+                ModelState.AddModelError(nameof(model.BackDocumentImage), backUpload.Error ?? "تعذر حفظ صورة ظهر المستند.");
+                return View(model);
+            }
+
+            var savedDocumentPath = frontUpload.Path;
+            var savedBackPath = backUpload.Path;
 
             // Save the captured document and the data read from it right now. The OTP step
             // only confirms the email; it must not be the step that decides whether the
@@ -169,6 +190,7 @@ namespace SalefnyMVC.Controllers
             var verification = await _context.IdentityVerifications
                 .FirstOrDefaultAsync(v => v.UserId == user.Id);
             var previousImagePath = verification?.FrontIdImagePath;
+            var previousBackPath = verification?.BackIdImagePath;
             if (verification == null)
             {
                 verification = new IdentityVerification { UserId = user.Id };
@@ -180,6 +202,7 @@ namespace SalefnyMVC.Controllers
             verification.NationalIdNumber = documentNumber;
             verification.NationalIdExpiryDate = model.ExpiryDate;
             verification.FrontIdImagePath = savedDocumentPath;
+            verification.BackIdImagePath = savedBackPath;
             if (string.IsNullOrWhiteSpace(verification.SelfieImagePath))
                 verification.SelfieImagePath = "/images/verification/selfie-placeholder.svg";
             verification.Status = VerificationStatus.Pending;
@@ -196,21 +219,28 @@ namespace SalefnyMVC.Controllers
             {
                 _logger.LogError(ex, "تعذر حفظ بيانات توثيق الهوية للمستخدم {UserId}", user.Id);
                 DeleteDocumentImage(savedDocumentPath);
+                DeleteDocumentImage(savedBackPath);
                 ModelState.AddModelError("", "تعذر حفظ بيانات المستند في قاعدة البيانات. حاول مرة أخرى.");
                 return View(model);
             }
 
             HttpContext.Session.SetString(VerificationIdKey, verification.Id.ToString(CultureInfo.InvariantCulture));
 
-            // The replaced capture is no longer referenced by any record.
+            // The replaced captures are no longer referenced by any record.
             if (!string.IsNullOrWhiteSpace(previousImagePath)
                 && !string.Equals(previousImagePath, savedDocumentPath, StringComparison.OrdinalIgnoreCase)
                 && previousImagePath.StartsWith("/uploads/verifications/", StringComparison.OrdinalIgnoreCase))
             {
                 DeleteDocumentImage(previousImagePath);
             }
+            if (!string.IsNullOrWhiteSpace(previousBackPath)
+                && !string.Equals(previousBackPath, savedBackPath, StringComparison.OrdinalIgnoreCase)
+                && previousBackPath.StartsWith("/uploads/verifications/", StringComparison.OrdinalIgnoreCase))
+            {
+                DeleteDocumentImage(previousBackPath);
+            }
 
-            _logger.LogInformation("تم حفظ صورة مستند التوثيق للمستخدم {UserId} في {Path}", user.Id, savedDocumentPath);
+            _logger.LogInformation("تم حفظ صورتي مستند التوثيق للمستخدم {UserId} في {Front} و {Back}", user.Id, savedDocumentPath, savedBackPath);
 
             // Generate a 6-digit one-time password and keep it in the server-side session.
             var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(CultureInfo.InvariantCulture);
@@ -381,13 +411,13 @@ namespace SalefnyMVC.Controllers
                 .FirstOrDefaultAsync(v => v.UserId == userId);
         }
 
-        private async Task<(string? Path, string? Error)> SaveDocumentImageAsync(IFormFile file)
+        private async Task<(string? Path, string? Error)> SaveDocumentImageAsync(IFormFile file, string side)
         {
             if (file.Length == 0)
-                return (null, "صورة المستند فارغة.");
+                return (null, "الصورة فارغة.");
 
             if (file.Length > 5 * 1024 * 1024)
-                return (null, "حجم صورة المستند يجب ألا يتجاوز 5 ميجابايت.");
+                return (null, "حجم الصورة يجب ألا يتجاوز 5 ميجابايت.");
 
             var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
@@ -417,7 +447,7 @@ namespace SalefnyMVC.Controllers
             var folder = Path.Combine(webRoot, "uploads", "verifications", folderName);
             Directory.CreateDirectory(folder);
 
-            var fileName = "document" + extension;
+            var fileName = side + extension;
             var relativePath = $"/uploads/verifications/{folderName}/{fileName}";
 
             try
@@ -476,12 +506,6 @@ namespace SalefnyMVC.Controllers
 
             return builder.ToString().Trim();
         }
-
-        private static List<string> IdentityNameTokens(string? value) =>
-            NormalizeIdentityName(value)
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Where(t => t.Length >= 2)
-                .ToList();
 
         private void ClearOtpSession()
         {

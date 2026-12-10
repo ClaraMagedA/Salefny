@@ -197,9 +197,43 @@
                     <div class="small mb-2"><span class="text-muted">بيانات الاستلام:</span> @Model.DeliveryDetails</div>
                 }
                 <div class="small mb-2"><span class="text-muted">طريقة الدفع:</span> @paymentName(Model.PaymentMethod)</div>
-                @if (!isOwner && !string.IsNullOrWhiteSpace(Model.PaymentReference))
+                @if (!string.IsNullOrWhiteSpace(Model.PaymentSender) || !string.IsNullOrWhiteSpace(Model.PaymentTransactionId))
                 {
-                    <div class="small mb-2" dir="ltr"><span class="text-muted">رقم العملية:</span> @Model.PaymentReference</div>
+                    <div class="small mb-2" dir="ltr">
+                        <span class="text-muted">From:</span> @(Model.PaymentSender ?? "—")
+                        <span class="text-muted ms-2">Tx:</span> @(Model.PaymentTransactionId ?? "—")
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.PaymentReceiptPath))
+                {
+                    <div class="small mb-2">
+                        <a href="@Model.PaymentReceiptPath" target="_blank"><i class="fa-solid fa-receipt ms-1"></i> عرض إيصال التحويل</a>
+                    </div>
+                }
+                @if (Model.PaymentVerificationStatus == PaymentVerificationStatus.PendingVerification)
+                {
+                    <span class="badge bg-warning text-dark mb-2">الدفع بانتظار تأكيد المالك/الإدارة</span>
+                }
+                else if (Model.PaymentVerificationStatus == PaymentVerificationStatus.Verified)
+                {
+                    <span class="badge bg-success mb-2"><i class="fa-solid fa-shield-check ms-1"></i> الدفع مؤكد</span>
+                }
+                else if (Model.PaymentVerificationStatus == PaymentVerificationStatus.Rejected)
+                {
+                    <span class="badge bg-danger mb-2">الدفع مرفوض: @Model.PaymentRejectionReason</span>
+                }
+
+                @if (isOwner && Model.PaymentVerificationStatus == PaymentVerificationStatus.PendingVerification)
+                {
+                    <div class="d-flex gap-2 flex-wrap mt-2">
+                        <form asp-action="VerifyPayment" asp-route-id="@Model.Id" method="post">
+                            <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-check-double ms-1"></i> تأكيد التحويل</button>
+                        </form>
+                        <form asp-action="RejectPayment" asp-route-id="@Model.Id" method="post" class="d-flex gap-1">
+                            <input type="text" name="reason" class="form-control form-control-sm" maxlength="300" placeholder="سبب الرفض" aria-label="سبب الرفض">
+                            <button type="submit" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-xmark ms-1"></i> رفض</button>
+                        </form>
+                    </div>
                 }
             </div>
 

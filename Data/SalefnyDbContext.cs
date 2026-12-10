@@ -165,6 +165,11 @@ namespace SalefnyMVC.Data
                 .HasIndex(b => b.RenterId);
             builder.Entity<Booking>()
                 .HasIndex(b => b.Status);
+            // The checkout and the admin queue both look up proofs by transaction id.
+            builder.Entity<Booking>()
+                .HasIndex(b => b.PaymentTransactionId);
+            builder.Entity<Booking>()
+                .HasIndex(b => b.PaymentVerificationStatus);
             builder.Entity<Review>()
                 .HasIndex(r => new { r.BookingId, r.ReviewerId })
                 .IsUnique();

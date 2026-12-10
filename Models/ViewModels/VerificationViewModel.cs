@@ -13,9 +13,13 @@ namespace SalefnyMVC.Models.ViewModels
         [Display(Name = "نوع المستند")]
         public string DocumentType { get; set; } = "NationalId";
 
-        [Required(ErrorMessage = "يرجى التقاط صورة واضحة للمستند.")]
-        [Display(Name = "صورة المستند")]
+        [Required(ErrorMessage = "يرجى التقاط صورة واضحة لوجه المستند (الأمامي).")]
+        [Display(Name = "صورة وجه المستند (الأمامي)")]
         public IFormFile? DocumentImage { get; set; }
+
+        [Required(ErrorMessage = "يرجى التقاط صورة ظهر المستند (الخلفي) لقراءة تاريخ الانتهاء.")]
+        [Display(Name = "صورة ظهر المستند (الخلفي)")]
+        public IFormFile? BackDocumentImage { get; set; }
 
         [Required(ErrorMessage = "لم يتم التعرف على رقم المستند من الصورة.")]
         [Display(Name = "رقم المستند المقروء من الصورة")]

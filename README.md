@@ -138,7 +138,7 @@ The project's features, divided between the five team members.
 | **Mai Ashraf**  ID verification service (eKYC backend); booking service layer; booking request, price and deposit calculation; booking workflow (approve, reject, cancel, handover, complete); ratings and reviews; in-app notifications; SMS gateway for OTP
 | **Nourhan Ramadan**  Shared layout, navigation and theme; profile and edit profile; item details page; cash-on-delivery escrow correction; ID verification saved on upload; item listing create, edit and hide with photo upload; public profile page
 | **Shorouk Hany**  Database schema, DbContext and 15 migrations; seed data (categories, showcase items, admin accounts); search, filters, sorting and paging query layer; availability calendar and date blocks; admin escrow ledger; admin category management; admin user management records
-| **Rovana Sameh**  Listing approval review; admin disputes management; email delivery over SMTP; payment method selection and payment simulation; login page custom validation and UX; local item images and all 27 governorates; unit tests (two xUnit suites) 
+| **Rovana Sameh**  Listing approval review; admin disputes management; email delivery over SMTP; payment method selection and manual transfer verification; login page custom validation and UX; local item images and all 27 governorates; unit tests (two xUnit suites) 
 
 
 ---

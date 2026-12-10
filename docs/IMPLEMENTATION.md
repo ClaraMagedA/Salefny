@@ -15,7 +15,8 @@ Arabic-first peer-to-peer rental marketplace built as an ASP.NET Core 10 MVC app
 - Handover and return inspections, damage reports, disputes and admin resolution.
 - Reviews and trust/average rating recalculation.
 - In-app notifications plus optional email delivery.
-- Identity verification with camera capture, OCR helper, 14-digit national ID validation and admin approval queue.
+- Manual transfer payments: wallet/InstaPay validation, transaction-ID and receipt proof, and admin/owner verification before a non-cash booking can be approved. No wallet PIN is collected.
+- Identity verification with front **and** back document capture, OCR that reads the 14-digit national ID, Arabic holder name and future expiry, plus an admin approval queue.
 - Admin back office with DB-driven dashboard, users, categories, verifications, disputes, escrow ledger and CSV export.
 - Public profiles, profile editing, password recovery and email confirmation links.
 - Full-site light/dark theme toggle.
@@ -71,7 +72,7 @@ Login sends a 6-digit code by email. If SMTP is not configured, the code is writ
 
 ## Migrations
 
-`InitialCreate`, `WidenVerificationDocumentNumber`, `SeedCategories`, `SeedShowcaseItems`, `BookingCheckoutAndInspections`, `OwnerRequestsAndRoles`, `ListingApproval`, `RatingsAndVerificationScan`, `OwnerRequestProductSubmission`, `FullSpecCompletion`.
+`InitialCreate`, `WidenVerificationDocumentNumber`, `SeedCategories`, `SeedShowcaseItems`, `BookingCheckoutAndInspections`, `OwnerRequestsAndRoles`, `ListingApproval`, `RatingsAndVerificationScan`, `OwnerRequestProductSubmission`, `FullSpecCompletion`, `AddSixDemoItemImages`, `AddDocumentBackAndPaymentVerification`.
 
 ## Tests
 

@@ -77,6 +77,16 @@
                             {
                                 <span class="text-muted small d-block">ملاحظة المستأجر: @booking.RenterNote</span>
                             }
+                            @if (!string.IsNullOrWhiteSpace(booking.PaymentTransactionId))
+                            {
+                                <span class="text-muted small d-block" dir="ltr">
+                                    Sender: @(booking.PaymentSender ?? "—") | Tx: @booking.PaymentTransactionId
+                                </span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(booking.PaymentRejectionReason))
+                            {
+                                <span class="text-danger small d-block">سبب رفض الدفع: @booking.PaymentRejectionReason</span>
+                            }
                             @if (!string.IsNullOrWhiteSpace(booking.CancellationReason))
                             {
                                 <span class="text-danger small d-block">سبب الإلغاء: @booking.CancellationReason</span>
@@ -103,6 +113,43 @@
 
                         @if (booking.Status == BookingStatus.Pending)
                         {
+                            @if (booking.PaymentVerificationStatus == PaymentVerificationStatus.PendingVerification)
+                            {
+                                <div class="border rounded-3 p-2 bg-light w-100">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <span class="small fw-bold">
+                                            <i class="fa-solid fa-receipt ms-1"></i> إثبات تحويل بانتظار مراجعتك
+                                            @if (!string.IsNullOrWhiteSpace(booking.PaymentReceiptPath))
+                                            {
+                                                <a href="@booking.PaymentReceiptPath" target="_blank" class="ms-2">عرض الإيصال</a>
+                                            }
+                                        </span>
+                                        <div class="d-flex gap-2 flex-wrap">
+                                            <form asp-action="VerifyPayment" asp-route-id="@booking.Id" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-success btn-sm">
+                                                    <i class="fa-solid fa-check-double ms-1"></i> تأكيد التحويل
+                                                </button>
+                                            </form>
+                                            <form asp-action="RejectPayment" asp-route-id="@booking.Id" method="post" class="d-flex gap-1">
+                                                <input type="text" name="reason" class="form-control form-control-sm" style="max-width:200px;"
+                                                       maxlength="300" placeholder="سبب عدم التأكيد" aria-label="سبب رفض الدفع">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                    <i class="fa-solid fa-xmark ms-1"></i> رفض
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            else if (booking.PaymentVerificationStatus == PaymentVerificationStatus.Verified)
+                            {
+                                <span class="badge bg-success"><i class="fa-solid fa-shield-check ms-1"></i> الدفع مؤكد</span>
+                            }
+                            else if (booking.PaymentVerificationStatus == PaymentVerificationStatus.Rejected)
+                            {
+                                <span class="badge bg-danger"><i class="fa-solid fa-ban ms-1"></i> الدفع مرفوض</span>
+                            }
+
                             <form asp-action="Approve" asp-route-id="@booking.Id" method="post" class="d-inline">
                                 <button type="submit" class="btn btn-success btn-sm px-3"><i class="fa-solid fa-check ms-1"></i> قبول الطلب</button>
                             </form>

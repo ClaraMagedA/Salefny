@@ -89,12 +89,12 @@
                     </div>
 
                     <div class="row g-3 mb-3">
-                        <div class="col-md-6">
-                            <h6 class="fw-bold small mb-2"><i class="fa-solid fa-id-card ms-1"></i> صورة المستند</h6>
+                        <div class="col-md-4">
+                            <h6 class="fw-bold small mb-2"><i class="fa-solid fa-id-card ms-1"></i> وجه المستند (أمامي)</h6>
                             @if (!string.IsNullOrWhiteSpace(verification.FrontIdImagePath))
                             {
                                 <a href="@verification.FrontIdImagePath" target="_blank">
-                                    <img src="@verification.FrontIdImagePath" alt="صورة المستند" class="img-fluid rounded border" style="max-height:180px;object-fit:contain;">
+                                    <img src="@verification.FrontIdImagePath" alt="وجه المستند" class="img-fluid rounded border" style="max-height:180px;object-fit:contain;">
                                 </a>
                                 <div class="small text-muted mt-1 text-break" dir="ltr">@verification.FrontIdImagePath</div>
                             }
@@ -105,7 +105,23 @@
                                 </div>
                             }
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <h6 class="fw-bold small mb-2"><i class="fa-solid fa-rotate ms-1"></i> ظهر المستند (خلفي)</h6>
+                            @if (!string.IsNullOrWhiteSpace(verification.BackIdImagePath))
+                            {
+                                <a href="@verification.BackIdImagePath" target="_blank">
+                                    <img src="@verification.BackIdImagePath" alt="ظهر المستند" class="img-fluid rounded border" style="max-height:180px;object-fit:contain;">
+                                </a>
+                                <div class="small text-muted mt-1 text-break" dir="ltr">@verification.BackIdImagePath</div>
+                            }
+                            else
+                            {
+                                <div class="bg-light rounded border d-grid place-items-center" style="height:120px;">
+                                    <span class="text-muted small text-center">لم تُرفع صورة الظهر<br>(مطلوبة لقراءة تاريخ الانتهاء)</span>
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-4">
                             <h6 class="fw-bold small mb-2"><i class="fa-solid fa-camera-viewfinder ms-1"></i> صورة السيلفي</h6>
                             <div class="bg-light rounded border d-grid place-items-center" style="height:120px;">
                                 <span class="text-muted small text-center">

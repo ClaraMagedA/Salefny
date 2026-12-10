@@ -18,7 +18,6 @@
     var selectedDelivery = ViewBag.DeliveryMethod as string ?? "";
     var selectedPayment = ViewBag.PaymentMethod as string ?? "";
     var deliveryDetails = ViewBag.DeliveryDetails as string ?? "";
-    var paymentReference = ViewBag.PaymentReference as string ?? "";
     var renterNote = ViewBag.RenterNote as string ?? "";
     var currentUserName = User?.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(User.Identity.Name)
         ? User.Identity.Name
@@ -152,7 +151,7 @@
                 </div>
             </div>
 
-            <form asp-controller="Bookings" asp-action="ConfirmBooking" method="post" id="bookingCheckoutForm">
+            <form asp-controller="Bookings" asp-action="ConfirmBooking" method="post" id="bookingCheckoutForm" enctype="multipart/form-data">
                 <input type="hidden" name="itemId" value="@Model.Id" />
 
                 <!-- Dates -->
@@ -262,134 +261,80 @@
                     </div>
                 </div>
 
-                <!-- 1) لوحة محاكاة الفيزا / البطاقة البنكية -->
+                <!-- Destination panels: where to transfer, shown per method -->
                 <div id="panelBankCard" class="gateway-sim-panel mb-3" style="display: none;">
-                    <div class="visa-preview-card">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="badge bg-light text-dark fw-bold">DEBIT / CREDIT</span>
-                            <span class="fw-bold fs-5 fst-italic">VISA</span>
-                        </div>
-                        <div class="visa-number-preview" id="visaNumberPreview">XXXX XXXX XXXX XXXX</div>
-                        <div class="d-flex justify-content-between align-items-end small">
-                            <div>
-                                <div class="opacity-75" style="font-size: 0.72rem;">CARDHOLDER NAME</div>
-                                <div class="fw-bold" id="visaHolderPreview">CARDHOLDER NAME</div>
-                            </div>
-                            <div class="text-end">
-                                <div class="opacity-75" style="font-size: 0.72rem;">EXPIRES</div>
-                                <div class="fw-bold" id="visaExpiryPreview">MM/YY</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="visaHolderInput" class="form-label small fw-bold">اسم صاحب البطاقة (Cardholder Name)</label>
-                        <input type="text" id="visaHolderInput" class="form-control" placeholder="اكتب الاسم كما هو مكتوب على البطاقة">
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="visaNumberInput" class="form-label small fw-bold">رقم الفيزا / البطاقة الكامل (16 رقم)</label>
-                        <input type="text" id="visaNumberInput" class="form-control" maxlength="19" inputmode="numeric" placeholder="4000 1234 5678 9010">
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <label for="visaExpiryInput" class="form-label small fw-bold">تاريخ الانتهاء (MM/YY)</label>
-                            <input type="text" id="visaExpiryInput" class="form-control" maxlength="5" inputmode="numeric" placeholder="12/28">
-                        </div>
-                        <div class="col-6">
-                            <label for="visaCvvInput" class="form-label small fw-bold">رمز الأمان CVV (محاكاة)</label>
-                            <input type="password" id="visaCvvInput" class="form-control" maxlength="4" inputmode="numeric" placeholder="123" autocomplete="off">
-                        </div>
+                    <h6 class="fw-bold text-primary mb-2"><i class="fa-solid fa-building-columns ms-1"></i> تحويل بنكي / بطاقة</h6>
+                    <div class="gateway-meta-strip mb-0">
+                        <div><strong>تحويل إلى:</strong> حساب ضمان سَلِّفني البنكي — يظهر في شاشة الدفع</div>
+                        <div><strong>المبلغ المطلوب:</strong> <span class="gateway-amount-text fw-bold text-success">@total.ToString("N0")</span> ج.م</div>
+                        <div class="mt-1">لا تُدخل رقم البطاقة الكامل. أدخل رقم العملية وآخر 4 أرقام فقط في إثبات التحويل.</div>
                     </div>
                 </div>
 
-                <!-- 2) لوحة محاكاة InstaPay -->
+                <!-- 2) لوحة InstaPay -->
                 <div id="panelInstaPay" class="gateway-sim-panel mb-3" style="display: none;">
-                    <h6 class="fw-bold text-success mb-2"><i class="fa-solid fa-mobile-screen ms-1"></i> إجراءات تحويل InstaPay (محاكاة)</h6>
-                    <div class="gateway-meta-strip">
+                    <h6 class="fw-bold text-success mb-2"><i class="fa-solid fa-mobile-screen ms-1"></i> تحويل InstaPay</h6>
+                    <div class="gateway-meta-strip mb-0">
                         <div><strong>تحويل إلى:</strong> حساب ضمان سَلِّفني — <code>salefny@instapay</code></div>
                         <div><strong>المبلغ المطلوب:</strong> <span class="gateway-amount-text fw-bold text-success">@total.ToString("N0")</span> ج.م</div>
                     </div>
-
-                    <div class="mb-3">
-                        <label for="instaSenderInput" class="form-label small fw-bold">عنوان أو رقم InstaPay المرسل منه (IPA / موبايل)</label>
-                        <input type="text" id="instaSenderInput" class="form-control" placeholder="مثال: rovana@instapay أو 010xxxxxxxx">
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-md-6">
-                            <label for="instaRefInput" class="form-label small fw-bold">رقم مرجع العملية (Reference No.)</label>
-                            <input type="text" id="instaRefInput" class="form-control" placeholder="مثال: IPA-20261202-8841">
-                        </div>
-                        <div class="col-md-6">
-                            <label for="instaPinInput" class="form-label small fw-bold">الرقم السري IPN PIN (محاكاة)</label>
-                            <input type="password" id="instaPinInput" class="form-control" maxlength="6" inputmode="numeric" placeholder="••••••" autocomplete="off">
-                        </div>
-                    </div>
                 </div>
 
-                <!-- 3) لوحة محاكاة OPay -->
+                <!-- 3) لوحة OPay -->
                 <div id="panelOPay" class="gateway-sim-panel mb-3" style="display: none;">
-                    <h6 class="fw-bold text-warning mb-2"><i class="fa-solid fa-wallet ms-1"></i> إجراءات تحويل OPay (محاكاة)</h6>
-                    <div class="gateway-meta-strip">
+                    <h6 class="fw-bold text-warning mb-2"><i class="fa-solid fa-wallet ms-1"></i> تحويل OPay</h6>
+                    <div class="gateway-meta-strip mb-0">
                         <div><strong>تحويل إلى محفظة:</strong> سَلِّفني OPay — <code>01028491736</code></div>
                         <div><strong>المبلغ المطلوب:</strong> <span class="gateway-amount-text fw-bold text-success">@total.ToString("N0")</span> ج.م</div>
                     </div>
-
-                    <div class="mb-3">
-                        <label for="opaySenderInput" class="form-label small fw-bold">رقم محفظة OPay المرسل منها</label>
-                        <input type="text" id="opaySenderInput" class="form-control" inputmode="numeric" placeholder="01xxxxxxxxx">
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-md-6">
-                            <label for="opayRefInput" class="form-label small fw-bold">رقم العملية / Transaction ID</label>
-                            <input type="text" id="opayRefInput" class="form-control" placeholder="مثال: OP-9948271">
-                        </div>
-                        <div class="col-md-6">
-                            <label for="opayPinInput" class="form-label small fw-bold">الرقم السري للمحفظة (محاكاة)</label>
-                            <input type="password" id="opayPinInput" class="form-control" maxlength="6" inputmode="numeric" placeholder="••••" autocomplete="off">
-                        </div>
-                    </div>
                 </div>
 
-                <!-- 4) لوحة محاكاة فودافون كاش -->
+                <!-- 4) لوحة فودافون كاش -->
                 <div id="panelVodafoneCash" class="gateway-sim-panel mb-3" style="display: none;">
-                    <h6 class="fw-bold text-danger mb-2"><i class="fa-solid fa-wallet ms-1"></i> إجراءات تحويل فودافون كاش (محاكاة)</h6>
-                    <div class="gateway-meta-strip">
-                      <div><strong>تحويل إلى محفظة:</strong> سَلِّفني فودافون كاش — <code>01064928153</code></div>
+                    <h6 class="fw-bold text-danger mb-2"><i class="fa-solid fa-wallet ms-1"></i> تحويل فودافون كاش</h6>
+                    <div class="gateway-meta-strip mb-0">
+                        <div><strong>تحويل إلى محفظة:</strong> سَلِّفني فودافون كاش — <code>01064928153</code></div>
                         <div><strong>المبلغ المطلوب:</strong> <span class="gateway-amount-text fw-bold text-success">@total.ToString("N0")</span> ج.م</div>
                     </div>
-
-                    <div class="mb-3">
-                        <label for="vfSenderInput" class="form-label small fw-bold">رقم محفظة فودافون كاش المرسل منها</label>
-                        <input type="text" id="vfSenderInput" class="form-control" inputmode="numeric" placeholder="010xxxxxxxx">
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-md-6">
-                            <label for="vfRefInput" class="form-label small fw-bold">رقم عملية التحويل / رسالة التأكيد</label>
-                            <input type="text" id="vfRefInput" class="form-control" placeholder="مثال: VF-7731904">
-                        </div>
-                        <div class="col-md-6">
-                            <label for="vfPinInput" class="form-label small fw-bold">الرقم السري لمحفظة فودافون كاش (محاكاة)</label>
-                            <input type="password" id="vfPinInput" class="form-control" maxlength="4" inputmode="numeric" placeholder="••••" autocomplete="off">
-                        </div>
-                    </div>
                 </div>
 
-                <!-- الحقل الفعلي المرتبط بالـ Controller -->
-                <div id="paymentReferenceGroup" class="mb-3" style="display: none;">
-                    <label id="paymentReferenceLabel" class="form-label small fw-bold">ملخص مرجع التحويل المرسل للنظام</label>
-                    <input type="text" name="paymentReference" id="paymentReference" class="form-control"
-                           value="@paymentReference" maxlength="200" placeholder="يتم تجميع بيانات التحويل تلقائياً أو يمكنك كتابتها">
-                    <div id="paymentHint" class="form-text small"></div>
+                <!-- Structured proof submitted to the server and verified by an admin -->
+                <div id="paymentProofGroup" class="gateway-sim-panel mb-3" style="display: none;">
+                    <h6 class="fw-bold mb-3"><i class="fa-solid fa-receipt ms-1"></i> إثبات التحويل (يراجعه فريق سَلِّفني)</h6>
+
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label for="paymentSender" class="form-label small fw-bold">رقم المحفظة / حساب المرسل</label>
+                            <input type="text" name="paymentSender" id="paymentSender" class="form-control"
+                                   value="@(ViewBag.PaymentSender as string ?? "")" inputmode="text"
+                                   placeholder="01012345678 أو name@instapay" autocomplete="off" dir="ltr">
+                            <div class="form-text small" id="senderHint">رقم مصري صحيح من 11 رقماً أو عنوان InstaPay.</div>
+                        </div>
+                        <div class="col-md-7">
+                            <label for="paymentTransactionId" class="form-label small fw-bold">رقم العملية / Transaction ID</label>
+                            <input type="text" name="paymentTransactionId" id="paymentTransactionId" class="form-control"
+                                   value="@(ViewBag.PaymentTransactionId as string ?? "")"
+                                   placeholder="مثال: OP-9948271 أو VF7731904" maxlength="40" autocomplete="off" dir="ltr">
+                            <div class="form-text small">انسخه من رسالة التحويل أو الإيصال. لا يُقبل رقم مكرر أو وهمي مثل 0 أو 123456.</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <label for="paymentReceipt" class="form-label small fw-bold">صورة إيصال التحويل</label>
+                        <input type="file" name="paymentReceipt" id="paymentReceipt" class="form-control"
+                               accept="image/jpeg,image/png,image/webp">
+                        <div class="form-text small">صورة واضحة من تطبيق المحفظة أو البنك تُظهر رقم العملية والمبلغ. مطلوبة لتأكيد الدفع.</div>
+                    </div>
+
+                    <div class="alert alert-warning small py-2 px-3 mt-3 mb-0">
+                        <i class="fa-solid fa-user-shield ms-1"></i>
+                        هذا تحويل يدوي موثّق: لا يتم اعتماد الطلب إلا بعد أن تتأكد الإدارة من الإيصال ورقم العملية. لا تُدخل الرقم السري للمحفظة في أي مكان.
+                    </div>
                 </div>
 
                 <div class="alert alert-light small border mb-4">
                     <i class="fa-solid fa-circle-info text-primary ms-1"></i>
-                    هذه الواجهة تحاكي خطوات التحويل وتوثيق بيانات العملية ليتمكن المالك من مراجعتها؛ لا يتم خصم أموال حقيقية أو حفظ أرقام سرية.
+                    هذه الواجهة توثّق بيانات التحويل ليتمكن فريق سَلِّفني من تأكيد العملية قبل بدء الحجز. لا تُخصم أموال تلقائياً ولا تُحفظ أرقام سرية.
                 </div>
 
                 <!-- Dark Escrow Calculation Breakdown -->
@@ -428,53 +373,6 @@
 
 @section Scripts {
     <script>
-        function composePaymentReference() {
-            var payment = document.querySelector('input[name=paymentMethod]:checked');
-            var refField = document.getElementById('paymentReference');
-            if (!payment || !refField) return;
-
-            var method = payment.value;
-            if (method === 'CashOnDelivery') return;
-
-            var built = '';
-            if (method === 'BankCard') {
-                var holder = (document.getElementById('visaHolderInput')?.value || '').trim();
-                var numDigits = (document.getElementById('visaNumberInput')?.value || '').replace(/\D/g, '');
-                var exp = (document.getElementById('visaExpiryInput')?.value || '').trim();
-                var last4 = numDigits.length >= 4 ? numDigits.slice(-4) : numDigits;
-                var parts = [];
-                if (last4) parts.push('Visa ****' + last4);
-                if (holder) parts.push('Holder: ' + holder);
-                if (exp) parts.push('Exp: ' + exp);
-                built = parts.join(' | ');
-            } else if (method === 'InstaPay') {
-                var sender = (document.getElementById('instaSenderInput')?.value || '').trim();
-                var refNo = (document.getElementById('instaRefInput')?.value || '').trim();
-                var parts = ['InstaPay'];
-                if (sender) parts.push('From: ' + sender);
-                if (refNo) parts.push('Ref: ' + refNo);
-                built = parts.join(' | ');
-            } else if (method === 'OPay') {
-                var sender = (document.getElementById('opaySenderInput')?.value || '').trim();
-                var refNo = (document.getElementById('opayRefInput')?.value || '').trim();
-                var parts = ['OPay'];
-                if (sender) parts.push('Wallet: ' + sender);
-                if (refNo) parts.push('Tx: ' + refNo);
-                built = parts.join(' | ');
-            } else if (method === 'VodafoneCash') {
-                var sender = (document.getElementById('vfSenderInput')?.value || '').trim();
-                var refNo = (document.getElementById('vfRefInput')?.value || '').trim();
-                var parts = ['VodafoneCash'];
-                if (sender) parts.push('Wallet: ' + sender);
-                if (refNo) parts.push('Tx: ' + refNo);
-                built = parts.join(' | ');
-            }
-
-            if (built) {
-                refField.value = built.slice(0, 200);
-            }
-        }
-
         function refreshCheckoutChoices() {
             document.querySelectorAll('.choice-card').forEach(function (card) {
                 var input = card.querySelector('input[type=radio]');
@@ -483,39 +381,36 @@
 
             var payment = document.querySelector('input[name=paymentMethod]:checked');
             var method = payment ? payment.value : 'CashOnDelivery';
-            var needsReference = method !== 'CashOnDelivery';
+            var needsProof = method !== 'CashOnDelivery';
 
             document.getElementById('panelBankCard').style.display = method === 'BankCard' ? 'block' : 'none';
             document.getElementById('panelInstaPay').style.display = method === 'InstaPay' ? 'block' : 'none';
             document.getElementById('panelOPay').style.display = method === 'OPay' ? 'block' : 'none';
             document.getElementById('panelVodafoneCash').style.display = method === 'VodafoneCash' ? 'block' : 'none';
 
-            var group = document.getElementById('paymentReferenceGroup');
-            var reference = document.getElementById('paymentReference');
-            var hint = document.getElementById('paymentHint');
-            var label = document.getElementById('paymentReferenceLabel');
+            var proof = document.getElementById('paymentProofGroup');
+            proof.style.display = needsProof ? 'block' : 'none';
 
-            group.style.display = needsReference ? 'block' : 'none';
-            reference.required = !!needsReference;
+            var sender = document.getElementById('paymentSender');
+            var transaction = document.getElementById('paymentTransactionId');
+            var receipt = document.getElementById('paymentReceipt');
+            [sender, transaction, receipt].forEach(function (field) {
+                if (!field) return;
+                field.disabled = !needsProof;
+                field.required = needsProof;
+            });
+            if (transaction) transaction.minLength = 6;
 
-            if (method === 'BankCard') {
-                label.textContent = 'ملخص بيانات البطاقة المرسل للنظام';
-                hint.textContent = 'يُحدَّث تلقائياً من الاسم وآخر 4 أرقام للبطاقة وتاريخ الانتهاء.';
-            } else if (method === 'InstaPay') {
-                label.textContent = 'ملخص تحويل InstaPay المرسل للنظام';
-                hint.textContent = 'يُحدَّث تلقائياً من حساب المرسل ورقم المرجع.';
-            } else if (method === 'OPay') {
-                label.textContent = 'ملخص تحويل OPay المرسل للنظام';
-                hint.textContent = 'يُحدَّث تلقائياً من رقم المحفظة ورقم العملية.';
-            } else if (method === 'VodafoneCash') {
-                label.textContent = 'ملخص تحويل فودافون كاش المرسل للنظام';
-                hint.textContent = 'يُحدَّث تلقائياً من رقم المحفظة ورقم العملية.';
-            } else {
-                label.textContent = 'ملخص مرجع التحويل المرسل للنظام';
-                hint.textContent = '';
+            var hint = document.getElementById('senderHint');
+            if (hint) {
+                if (method === 'InstaPay') {
+                    hint.textContent = 'رقم موبايل مصري من 11 رقماً أو عنوان InstaPay مثل name@instapay.';
+                } else if (method === 'BankCard') {
+                    hint.textContent = 'اكتب اسم صاحب الحساب أو آخر 4 أرقام فقط. لا تُدخل رقم البطاقة الكامل.';
+                } else {
+                    hint.textContent = 'رقم محفظة مصري صحيح من 11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015.';
+                }
             }
-
-            composePaymentReference();
 
             var delivery = document.querySelector('input[name=deliveryMethod]:checked');
             var detailsLabel = document.getElementById('deliveryDetailsLabel');
@@ -533,44 +428,30 @@
             input.addEventListener('change', refreshCheckoutChoices);
         });
 
-        // معاينة حية لبطاقة الفيزا أثناء الكتابة
-        var visaHolderInput = document.getElementById('visaHolderInput');
-        if (visaHolderInput) {
-            visaHolderInput.addEventListener('input', function (e) {
-                var val = e.target.value.trim();
-                document.getElementById('visaHolderPreview').textContent = val ? val.toUpperCase() : 'CARDHOLDER NAME';
-                composePaymentReference();
-            });
-        }
+        document.getElementById('bookingCheckoutForm').addEventListener('submit', function (event) {
+            var payment = document.querySelector('input[name=paymentMethod]:checked');
+            if (!payment || payment.value === 'CashOnDelivery') return;
 
-        var visaNumberInput = document.getElementById('visaNumberInput');
-        if (visaNumberInput) {
-            visaNumberInput.addEventListener('input', function (e) {
-                var digits = e.target.value.replace(/\D/g, '').slice(0, 16);
-                var formatted = digits.replace(/(.{4})/g, '$1 ').trim();
-                e.target.value = formatted;
-                document.getElementById('visaNumberPreview').textContent = formatted || 'XXXX XXXX XXXX XXXX';
-                composePaymentReference();
-            });
-        }
+            var sender = document.getElementById('paymentSender');
+            var transaction = document.getElementById('paymentTransactionId');
+            var receipt = document.getElementById('paymentReceipt');
 
-        var visaExpiryInput = document.getElementById('visaExpiryInput');
-        if (visaExpiryInput) {
-            visaExpiryInput.addEventListener('input', function (e) {
-                var digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-                var formatted = digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits;
-                e.target.value = formatted;
-                document.getElementById('visaExpiryPreview').textContent = formatted || 'MM/YY';
-                composePaymentReference();
-            });
-        }
-
-        ['visaCvvInput', 'instaSenderInput', 'instaRefInput', 'instaPinInput',
-         'opaySenderInput', 'opayRefInput', 'opayPinInput',
-         'vfSenderInput', 'vfRefInput', 'vfPinInput'].forEach(function (id) {
-            var el = document.getElementById(id);
-            if (el) {
-                el.addEventListener('input', composePaymentReference);
+            if (sender && !sender.value.trim()) {
+                event.preventDefault();
+                sender.focus();
+                sender.reportValidity();
+                return;
+            }
+            if (transaction && transaction.value.trim().length < 6) {
+                event.preventDefault();
+                transaction.focus();
+                transaction.reportValidity();
+                return;
+            }
+            if (receipt && (!receipt.files || !receipt.files.length)) {
+                event.preventDefault();
+                receipt.focus();
+                receipt.reportValidity();
             }
         });
 
