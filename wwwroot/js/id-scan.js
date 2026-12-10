@@ -158,7 +158,7 @@
     var sorted = candidates.slice().sort(function (a, b) { return b.score - a.score; });
     var best = sorted[0];
     var plausible = idScore(best.value) >= 20;
-    return { value: best.value, confident: plausible, score: best.score };
+    return { value: best.value, confident: plausible, score: best.score, confidence: best.confidence || 0 };
   }
 
   // ---------------------------------------------------------------- dates
@@ -658,13 +658,18 @@
         y: shape.y0,
         width: shapeWidth,
         height: shapeHeight,
+        bitmap: bitmap,
         ranked: ranked,
         digit: ranked.length ? ranked[0].digit : -1,
         score: ranked.length ? ranked[0].score : 0
       };
-      var isDot = shapeHeight < median * 0.45 && shapeWidth < median * 0.6;
-      var isSeparator = !isDot && shapeWidth / shapeHeight < 0.45 && shapeHeight < median * 0.92;
-      token.kind = isSeparator ? 'separator' : 'digit';
+      var aspect = shapeWidth / shapeHeight;
+      var isDash = shapeHeight < median * 0.45 && aspect > 1.4;
+      var isDot = shapeHeight < median * 0.45 && aspect <= 1.4 && shapeWidth < median * 0.7;
+      // a slash is thin *and* reads poorly as a digit; an Arabic-Indic 1 is thin but matches
+      // its digit shape well, so it stays a digit
+      var isSlash = !isDot && !isDash && aspect < 0.7 && shapeHeight > median * 0.5 && token.score < 0.5;
+      token.kind = (isDash || isSlash) ? 'separator' : 'digit';
       if (isDot && token.score < 0.4) {
         // a lone dot between digits is an Arabic-Indic zero
         token.digit = 0;
@@ -697,6 +702,45 @@
     return runs;
   }
 
+  // Picks the font family that explains the whole run best, then re-reads every shape
+  // against that family. ٢ and ٣ are mirror shapes and different fonts disagree about them,
+  // so agreeing on one family for the line removes most of that confusion.
+  function agreeOnFamily(run, templates) {
+    var families = {};
+    templates.forEach(function (template) { families[template.family] = true; });
+    var best = null;
+    Object.keys(families).forEach(function (family) {
+      var total = 0, counted = 0;
+      run.forEach(function (token) {
+        if (!token.bitmap) return;
+        var scores = templates.filter(function (template) { return template.family === family; })
+          .map(function (template) { return overlapOf(token.bitmap, template.bitmap); });
+        if (!scores.length) return;
+        total += Math.max.apply(null, scores);
+        counted++;
+      });
+      if (!counted) return;
+      var average = total / counted;
+      if (!best || average > best.average) best = { family: family, average: average };
+    });
+    if (!best) return;
+    run.forEach(function (token) {
+      if (!token.bitmap) return;
+      var ranked = templates.filter(function (template) { return template.family === best.family; })
+        .map(function (template) { return { digit: template.digit, score: overlapOf(token.bitmap, template.bitmap) }; })
+        .sort(function (a, b) { return b.score - a.score; });
+      var unique = [];
+      ranked.forEach(function (entry) {
+        if (!unique.some(function (seen) { return seen.digit === entry.digit; })) unique.push(entry);
+      });
+      if (unique.length && unique[0].score > 0.2) {
+        token.ranked = unique;
+        token.digit = unique[0].digit;
+        token.score = unique[0].score;
+      }
+    });
+  }
+
   function readBands(prepared) {
     var templates = buildTemplates();
     var rows = groupRows(glyphShapes(prepared));
@@ -705,6 +749,7 @@
       if (row.shapes.length < 4) return;
       var reading = readRow(row, prepared, templates);
       splitRuns(reading.tokens, reading.median).forEach(function (run) {
+        agreeOnFamily(run, templates);
         var digits = run.filter(function (token) { return token.kind === 'digit' && token.digit >= 0; });
         if (digits.length < 4) return;
         var heights = digits.map(function (token) { return token.height; }).sort(function (a, b) { return a - b; });
@@ -727,24 +772,59 @@
     return band.digits.map(function (token) { return String(token.digit); }).join('');
   }
 
-  // The national ID is the 14-digit band; a 12-digit band is the printed card number and
-  // a shorter one is a date, so both are ignored here.
+  // The national ID is the run of fourteen digits. A label printed on the same line is
+  // left in the run as low-scoring shapes, so every fourteen-shape window is scored by the
+  // strength of its digit matches and by whether the result is a structurally valid ID.
   function numberFromBands(bands, words) {
     var candidates = [];
     bands.forEach(function (band) {
-      var value = bandValue(band);
-      var bonus = bandNearLabel(band, words, /(القومي|الرقم|قومي)/) ? 4 : 0;
-      var weight = bonus + Math.round(band.quality * 6);
-      numberCandidates(value, weight).forEach(function (candidate) { candidates.push(candidate); });
-      if (value.length > 14) {
-        for (var i = 0; i + 14 <= value.length; i++) {
-          var window = value.substr(i, 14);
-          var score = idScore(window);
-          if (score > -1000) candidates.push({ value: window, score: score + weight });
-        }
+      var digits = band.digits;
+      if (digits.length < 14) {
+        // a run that lost a shape to a bad threshold can still be repaired by the caller
+        var short = digits.map(function (token) { return String(token.digit); }).join('');
+        numberCandidates(short, Math.round(band.quality * 6)).forEach(function (candidate) {
+          candidates.push(candidate);
+        });
+        return;
+      }
+      var bonus = bandNearLabel(band, words, /(القومي|الرقم|قومي)/) ? 5 : 0;
+      for (var i = 0; i + 14 <= digits.length; i++) {
+        var window = digits.slice(i, i + 14);
+        var value = window.map(function (token) { return String(token.digit); }).join('');
+        var structure = idScore(value);
+        if (structure <= -1000) continue;
+        var confidence = window.reduce(function (sum, token) { return sum + token.score; }, 0) / 14;
+        candidates.push({ value: value, score: structure + confidence * 12 + bonus, confidence: confidence });
       }
     });
-    return pickNumber(candidates);
+    // the number is printed twice on the front (the field and the box), so both readings
+    // vote per position and a single misread digit loses that vote
+    var valid = candidates.filter(function (candidate) { return idScore(candidate.value) >= 20; });
+    if (valid.length > 1) {
+      var votes = [];
+      for (var position = 0; position < 14; position++) votes.push({});
+      valid.forEach(function (candidate) {
+        for (var index = 0; index < 14; index++) {
+          var digit = candidate.value[index];
+          votes[index][digit] = (votes[index][digit] || 0) + (candidate.score || 0);
+        }
+      });
+      var voted = votes.map(function (tally) {
+        return Object.keys(tally).sort(function (a, b) { return tally[b] - tally[a]; })[0];
+      }).join('');
+      if (idScore(voted) >= 20) {
+        var supporting = valid.filter(function (candidate) { return candidate.value === voted; }).length;
+        candidates.push({ value: voted, score: idScore(voted) + supporting * 4 + 3, confidence: supporting / valid.length });
+      }
+    }
+
+    var best = pickNumber(candidates);
+    if (best.value) {
+      var top = candidates.filter(function (candidate) { return candidate.value === best.value; })
+        .reduce(function (max, candidate) { return Math.max(max, candidate.confidence || 0); }, 0);
+      best.confidence = top;
+    }
+    return best;
   }
 
   function bandNearLabel(band, words, pattern) {
@@ -876,9 +956,11 @@
     var bands = gate ? [] : readBands(prepared);
 
     var pool = numberCandidates(text, 0);
+    var fromText = pickNumber(pool);
     var fromBands = numberFromBands(bands, words);
-    if (fromBands.value) pool.push({ value: fromBands.value, score: (fromBands.score || 0) + 6 });
-    var number = pickNumber(pool);
+    var number = fromText.confident ? fromText : pickNumber(pool.concat(fromBands.value
+      ? [{ value: fromBands.value, score: (fromBands.score || 0) + 6, confidence: fromBands.confidence }]
+      : []));
 
     // a card printed in Latin digits puts a readable date in the text; one printed in
     // Arabic-Indic digits needs the date read from the shapes

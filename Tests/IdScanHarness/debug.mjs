@@ -29,7 +29,7 @@ const out = await page.evaluate(async (url) => {
       y: Math.round(b.y), x0: b.x0, x1: b.x1, quality: +b.quality.toFixed(2),
       nTokens: b.tokens.length,
       value: b.digits.map(t=>t.digit).join(''),
-      scores: b.tokens.map(t=>t.kind==='separator'?'|':(t.digit+':'+(t.score||0).toFixed(2))).join(' ')
+      scores: b.tokens.map(t=>(t.kind==='separator'?'|':t.digit+':'+(t.score||0).toFixed(2))+'(w'+t.width+'h'+t.height+')').join(' ')
     }))
   };
 }, dataUrl);
