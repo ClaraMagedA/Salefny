@@ -33,7 +33,9 @@
         .GroupBy(i => i.AngleIndex)
         .ToDictionary(g => g.Key, g => g.First().ImagePath);
 
-    var isDemoItem = Model?.Owner?.Email?.EndsWith("@salefny.local", StringComparison.OrdinalIgnoreCase) == true;
+    var hasSeededDemoImages = uploaded.Any(i => i.ImagePath?.StartsWith("/images/demo/", StringComparison.OrdinalIgnoreCase) == true);
+    var isDemoItem = hasSeededDemoImages
+        || Model?.Owner?.Email?.EndsWith("@salefny.local", StringComparison.OrdinalIgnoreCase) == true;
     var uploadedAngleCount = uploadedByAngle.Count;
 
     // الأغراض التجريبية تستخدم صوراً توضيحية متعددة، لذا نعرض تسميات محايدة
