@@ -49,6 +49,58 @@ namespace SalefnyMVC.Tests
         }
 
         [Fact]
+        public void A_profile_name_in_another_script_is_flagged_for_review_not_rejected()
+        {
+            // The reported case: the profile says "bella", the card is Arabic.
+            Assert.Equal(EgyptianNationalId.NameCheck.DifferentScript,
+                EgyptianNationalId.CheckName("نورهان رمضان حسن محمد", "bella"));
+            Assert.Equal(EgyptianNationalId.NameCheck.DifferentScript,
+                EgyptianNationalId.CheckName("Nourhan Ramadan Hassan", "نورهان رمضان"));
+        }
+
+        [Fact]
+        public void Same_script_names_are_compared_as_before()
+        {
+            Assert.Equal(EgyptianNationalId.NameCheck.Matched,
+                EgyptianNationalId.CheckName("نورهان رمضان حسن محمد", "نورهان رمضان حسن"));
+            Assert.Equal(EgyptianNationalId.NameCheck.Mismatch,
+                EgyptianNationalId.CheckName("مريم عبد الرحمن سيد", "نورهان رمضان حسن"));
+            Assert.Equal(EgyptianNationalId.NameCheck.Matched,
+                EgyptianNationalId.CheckName("Nourhan Ramadan Hassan", "Nourhan Ramadan"));
+            Assert.Equal(EgyptianNationalId.NameCheck.Mismatch,
+                EgyptianNationalId.CheckName("Mariam Abdelrahman", "Nourhan Ramadan"));
+        }
+
+        [Fact]
+        public void Spelling_variants_of_the_same_arabic_name_still_match()
+        {
+            // OCR drops hamzas and tatweel, and ta marbuta is often printed as ha.
+            Assert.Equal(EgyptianNationalId.NameCheck.Matched,
+                EgyptianNationalId.CheckName("أحمد فاطمة", "احمد فاطمه"));
+            Assert.Equal(EgyptianNationalId.NameCheck.Matched,
+                EgyptianNationalId.CheckName("نــورهان رمضان", "نورهان رمضان"));
+        }
+
+        [Fact]
+        public void An_empty_name_is_unreadable_not_a_mismatch()
+        {
+            Assert.Equal(EgyptianNationalId.NameCheck.Unreadable,
+                EgyptianNationalId.CheckName("", "نورهان رمضان"));
+            Assert.Equal(EgyptianNationalId.NameCheck.Unreadable,
+                EgyptianNationalId.CheckName("نورهان رمضان", " "));
+        }
+
+        [Theory]
+        [InlineData("نورهان", "arabic")]
+        [InlineData("bella", "latin")]
+        [InlineData("bella نورهان", "mixed")]
+        [InlineData("", "none")]
+        public void Script_is_detected(string value, string expected)
+        {
+            Assert.Equal(expected, EgyptianNationalId.ScriptOf(value));
+        }
+
+        [Fact]
         public void Image_signature_must_match_the_extension()
         {
             var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };

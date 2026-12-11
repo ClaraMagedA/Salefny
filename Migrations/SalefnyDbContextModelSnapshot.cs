@@ -353,34 +353,9 @@ namespace SalefnyMVC.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<string>("PaymentReceiptPath")
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
-
                     b.Property<string>("PaymentReference")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("PaymentRejectionReason")
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
-
-                    b.Property<string>("PaymentSender")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("PaymentTransactionId")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("PaymentVerificationStatus")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("PaymentVerifiedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("PaymentVerifiedByUserId")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("RenterId")
                         .IsRequired()
@@ -406,10 +381,6 @@ namespace SalefnyMVC.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("PaymentTransactionId");
-
-                    b.HasIndex("PaymentVerificationStatus");
 
                     b.HasIndex("RenterId");
 
@@ -673,8 +644,7 @@ namespace SalefnyMVC.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("BackIdImagePath")
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("DocumentHolderName")
                         .IsRequired()
@@ -689,6 +659,9 @@ namespace SalefnyMVC.Migrations
                     b.Property<string>("FrontIdImagePath")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("NameReviewRequired")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("NationalIdExpiryDate")
                         .HasColumnType("datetime2");

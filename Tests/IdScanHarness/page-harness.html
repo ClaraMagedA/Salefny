@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Verify page check</title>
+</head>
+<body>
+<!-- The same markup the Verify page renders for the two captures and the three fields. -->
+<form id="verifyForm">
+  <div class="border rounded-3 p-3 bg-light mb-3" data-capture="front">
+    <button type="button" class="btn btn-outline-primary btn-sm" data-role="start">ابدأ</button>
+    <button type="button" class="btn btn-emerald btn-sm" data-role="capture" disabled>التقط</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-role="retake">أعد</button>
+    <video data-role="video" class="w-100 rounded d-none" autoplay playsinline muted></video>
+    <canvas data-role="canvas" class="d-none"></canvas>
+    <img data-role="preview" class="img-fluid rounded border mt-2 d-none" alt="front" />
+    <input name="DocumentImage" type="file" accept="image/*" class="form-control form-control-sm" data-role="input">
+    <p class="small mb-0 mt-1" data-role="status"></p>
+  </div>
+  <div class="border rounded-3 p-3 bg-light" data-capture="back">
+    <button type="button" class="btn btn-outline-primary btn-sm" data-role="start">ابدأ</button>
+    <button type="button" class="btn btn-emerald btn-sm" data-role="capture" disabled>التقط</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-role="retake">أعد</button>
+    <video data-role="video" class="w-100 rounded d-none" autoplay playsinline muted></video>
+    <canvas data-role="canvas" class="d-none"></canvas>
+    <img data-role="preview" class="img-fluid rounded border mt-2 d-none" alt="back" />
+    <input name="DocumentImageBack" type="file" accept="image/*" class="form-control form-control-sm" data-role="input">
+    <p class="small mb-0 mt-1" data-role="status"></p>
+  </div>
+  <input id="scanNumber" class="form-control" dir="ltr" readonly>
+  <input id="scanExpiry" class="form-control" type="date" readonly>
+  <input id="scanName" class="form-control" readonly>
+  <div id="scanNameNote" class="d-none"></div>
+  <button type="button" id="editScan" class="btn btn-warning btn-sm">أدخل البيانات يدوياً</button>
+  <button type="submit" id="submitVerify" class="btn btn-emerald px-4" disabled>إرسال</button>
+  <div id="cameraStatus" class="alert alert-info small py-2 px-3 mt-3 mb-0"></div>
+</form>
+<script src="/node_modules/tesseract.js/dist/tesseract.min.js"></script>
+<script src="/wwwroot/js/id-scan.js"></script>
+<script>
+  IdScan.configure({
+    workerPath: '/node_modules/tesseract.js/dist/worker.min.js',
+    corePath: '/node_modules/tesseract.js-core',
+    langPath: '/langdata'
+  });
+  // the profile name the page passes: her real case, Latin profile against an Arabic card
+  IdScan.attachForm({ profileName: 'bella' });
+  document.getElementById('verifyForm').addEventListener('submit', function (event) { event.preventDefault(); });
+  window.__ready = true;
+</script>
+</body>
+</html>

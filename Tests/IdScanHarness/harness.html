@@ -1,0 +1,25 @@
+<!doctype html>
+<html dir="ltr">
+<head><meta charset="utf-8"><title>ID scan harness</title></head>
+<body>
+<!-- The same tesseract.js build the page pulls from the CDN, served from node_modules. -->
+<script src="/node_modules/tesseract.js/dist/tesseract.min.js"></script>
+<!-- The page's own scanning code. -->
+<script src="/wwwroot/js/id-scan.js"></script>
+<!-- The old version of the same code, kept only to measure the before state. -->
+<script src="/Tests/IdScanHarness/baseline/baseline-v1.js"></script>
+<script>
+  window.__offline = {
+    workerPath: '/node_modules/tesseract.js/dist/worker.min.js',
+    corePath: '/node_modules/tesseract.js-core',
+    langPath: '/langdata'
+  };
+  if (window.IdScan) IdScan.configure(window.__offline);
+  window.__blob = async function (dataUrl) {
+    const response = await fetch(dataUrl);
+    return await response.blob();
+  };
+  window.__ready = true;
+</script>
+</body>
+</html>
