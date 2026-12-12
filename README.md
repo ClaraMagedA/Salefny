@@ -1,5 +1,5 @@
 # Salefny (سلفني)
-
+[Live URL:](http://salefny.runasp.net) 
 ### Need It? Use It. Return It.
 
 Salefny is an online platform built on the Sharing Economy model, similar to Airbnb, but focused on tools, equipment, and personal or professional assets instead of real estate. It provides a secure framework for peer-to-peer asset sharing, allowing owners to benefit from unused items while giving renters budget-friendly access to what they need.
@@ -183,95 +183,102 @@ Programme links:
 
 ### Planned Project Structure
 ```
-Salefny/
+Salefny/                                     
+├── Controllers/
+│   ├── AccountController.cs                    # Register/login/OTP/profile/owner-request
+│   ├── AdminController.cs                      # Admin dashboard, users, listings, payments, escrow, disputes
+│   ├── BookingsController.cs                   # Checkout, payment proof, booking lifecycle, owner verification
+│   ├── DisputesController.cs                   # Disputes / inspection studio
+│   ├── HomeController.cs                       # Landing + policy/about/contact/error pages
+│   ├── ItemsController.cs                      # Browse/search/create/edit/availability
+│   ├── NotificationsController.cs
+│   ├── ReviewsController.cs
+│   └── VerificationController.cs               # eKYC front/back upload, OCR review, OTP confirm
 │
-├── Controllers/                         # Presentation Layer (MVC Controllers)
-│   ├── HomeController.cs                # Landing page, About, Contact, FAQ
-│   ├── AccountController.cs             # Register, Login, Profile, eKYC upload
-│   ├── ItemsController.cs               # Browse, Search, Item Details, Create/Edit Listing
-│   ├── BookingsController.cs            # Rental requests, Availability calendar, My Bookings
-│   ├── DisputesController.cs            # 6-Angle inspection photo studio & damage claims
-│   └── AdminController.cs               # Admin Dashboard, ID verification queue, user moderation
+├── Data/
+│   └── SalefnyDbContext.cs                     # EF Core DbContext + model configuration
 │
-├── Models/                              # Domain Layer & ViewModels
-│   ├── Entities/                        Domain Entity Classes
-│   │   ├── ApplicationUser.cs           # Custom User Profile (Extends IdentityUser)
-│   │   ├── IdentityVerification.cs      # National ID / Passport eKYC Queue
-│   │   ├── Category.cs                  # Hierarchical item categories
-│   │   ├── Item.cs                      # Rentable assets with price & deposit
-│   │   ├── ItemImage.cs                 # Multi-photo gallery storage
-│   │   ├── AvailabilityBlock.cs         # Owner calendar blocks
-│   │   ├── Booking.cs                   # Rental lifecycle & escrow snapshot
-│   │   ├── Review.cs                    # Ratings and feedback
-│   │   ├── Notification.cs              # In-app and email alerts
-│   │   ├── FavoriteItem.cs              # Wishlist system
-│   │   └── DisputeLog.cs                # 6-angle damage claims tracking
-│   │
-│   ├── Enums/                           Status & Constant Enums
-│   │   ├── VerificationStatus.cs        # Pending, Approved, Rejected
-│   │   └── BookingStatus.cs             # Pending, Approved, Active, Completed, etc.
-│   │
-│   └── ViewModels/                      # Data transfer objects for Razor Views
-│       ├── HomeIndexViewModel.cs
-│       ├── ItemSearchViewModel.cs
-│       ├── BookingRequestViewModel.cs
-│       └── AdminDashboardViewModel.cs
+├── Models/
+│   ├── Entities/
+│   │   ├── ApplicationUser.cs
+│   │   ├── Item.cs / ItemImage.cs / Category.cs / FavoriteItem.cs / AvailabilityBlock.cs
+│   │   ├── Booking.cs / BookingInspection.cs
+│   │   ├── EscrowTransaction.cs / DisputeLog.cs
+│   │   ├── IdentityVerification.cs
+│   │   ├── OwnerRequest.cs / OwnerRequestImage.cs
+│   │   ├── Notification.cs / Review.cs
+│   ├── Enums/
+│   │   ├── AppRoles.cs
+│   │   ├── BookingStatus.cs / DepositStatus.cs / EscrowTransactionType.cs
+│   │   ├── ListingApprovalStatus.cs / OwnerRequestStatus.cs
+│   │   ├── VerificationStatus.cs / PaymentVerificationStatus.cs / InspectionStage.cs
+│   ├── Options/
+│   │   ├── EmailOptions.cs
+│   │   └── SmsGatewayOptions.cs                # SMS Misr / Twilio config
+│   ├── ViewModels/                             # Admin*, Booking, Home, ItemSearch, Verification, OwnerRequest...
+│   └── ErrorViewModel.cs
 │
-├── Services/                            # Application Layer (Business Logic & Rules)
-│   ├── IBookingService.cs               # Interface for booking & overlap validation rules
-│   ├── BookingService.cs                # Implements double-booking prevention & price calculation
-│   ├── IVerificationService.cs          # Interface for eKYC & ID reviews
-│   ├── VerificationService.cs           # Implements identity status updates
-│   ├── IEmailService.cs                 # Interface for email notifications
-│   └── EmailService.cs                  # SMTP / Test mail implementation
+├── Services/
+│   ├── BookingServicecs.cs / IBookingServicecs.cs
+│   ├── VerificationService.cs / IVerificationService.cs
+│   ├── EscrowService.cs
+│   ├── RatingService.cs
+│   ├── NotificationService.cs
+│   ├── EmailService.cs / SmtpEmailSender.cs / IEmailSender.cs / IEmailService.cs
+│   ├── SmsGatewaySender.cs / ISmsSender.cs     # Real SMS gateway (SMS Misr/Twilio)
+│   ├── SmsPhoneNumber.cs / EgyptianSmsSender.cs
+│   ├── EgyptianNationalId.cs                   # National ID parse/validation
+│   ├── IdentityNameMatcher.cs                  # Arabic/Latin name matching
+│   ├── OtpNormalizer.cs
+│   ├── PaymentProofValidator.cs                # Wallet/InstaPay/receipt validation
+│   ├── ImageUploadRules.cs
+│   └── BusinessRules.cs
 │
-├── Data/                                # Infrastructure Layer (Database Access)
-│   ├── SalefnyDbContext.cs               EF Core DbContext referencing Enums & Entities
-│   └── SeedData.cs                      # Initial starter categories and admin account
+├── Views/
+│   ├── Account/        (Login, Register, LoginOtp, Forgot/ResetPassword, Profile, EditProfile,
+│   │                    PublicProfile, MyListings, OwnerRequest, ConfirmEmail, AccessDenied)
+│   ├── Admin/          (Dashboard, Users, ManageAdmins, Categories, ListingReviews,
+│   │                    Verifications, Payments, EscrowLedger, Disputes, OwnerRequests)
+│   ├── Bookings/       (Create, Details, MyBookings, OwnerRequests)
+│   ├── Disputes/       (InspectionStudio)
+│   ├── Home/           (Index, About, Contact, Privacy, Terms, EscrowPolicy, Error)
+│   ├── Items/          (Index, Details, Create, Edit, ManageAvailability, _Reviews)
+│   ├── Notifications/  (Index)
+│   ├── Reviews/        (Create)
+│   ├── Verification/   (Verify, ConfirmOtp)
+│   └── Shared/         (_Layout, _AdminLayout, _AccountNav, _Theme*, _ValidationScriptsPartial, Error)
 │
-├── Migrations/                          # EF Core Code-First Migrations
-│   ├── 20261026000000_InitialCreate.cs
-│   └── SalefnyDbContextModelSnapshot.cs
+├── Migrations/                                 # EF Core migrations + SalefnyDbContextModelSnapshot.cs
+│   ├── 20261121154203_InitialCreate
+│   ├── ... (categories/showcase/booking/roles/approval/ratings/owner-request/full-spec fixes)
+│   └── 20261210160648_AddDocumentBackAndPaymentVerification   (latest)
 │
-├── Views/                               # Presentation Layer (Razor Views - RTL Arabic UI)
-│   ├── Home/
-│   │   ├── Index.cshtml                 # Hero search box, categories, featured items
-│   │   └── Privacy.cshtml
-│   ├── Account/
-│   │   ├── Login.cshtml
-│   │   ├── Register.cshtml
-│   │   ├── Profile.cshtml               # User personal info & ID verification status
-│   │   └── MyListings.cshtml            # Owner's listed items & daily rates
-│   ├── Items/
-│   │   ├── Index.cshtml                 # Search catalog with filters (city, category, price)
-│   │   ├── Details.cshtml               # Item gallery, daily price, deposit, availability calendar
-│   │   └── Create.cshtml                # 6-angle initial upload studio for lenders
-│   ├── Bookings/
-│   │   ├── Create.cshtml                # Date picker, price breakdown, deposit summary
-│   │   ├── MyBookings.cshtml            # Renter bookings grouped by status tabs
-│   │   └── OwnerRequests.cshtml         # Owner incoming requests (Approve, Reject, Handover)
-│   ├── Disputes/
-│   │   └── InspectionStudio.cshtml      # 6-Angle photo comparison studio for damage claims
-│   ├── Admin/
-│   │   ├── Dashboard.cshtml             # Key numbers, charts, and platform KPIs
-│   │   ├── Verifications.cshtml         # 14-digit National ID approval queue
-│   │   └── Users.cshtml                 # User suspension and role management
-│   └── Shared/
-│       ├── _Layout.cshtml             # Main Bootstrap 5 RTL layout template
-│       ├── _ValidationScriptsPartial.cshtml
-│       └── Error.cshtml                 # Friendly error pages (403, 404, 500)
+├── Tests/
+│   ├── SalefnyMVC.Tests/                       # xUnit tests
+│   │   ├── BusinessRulesTests.cs
+│   │   ├── EgyptianNationalIdTests.cs
+│   │   ├── PaymentProofValidatorTests.cs
+│   │   ├── NotificationServiceMockTests.cs
+│   │   └── SalefnyMVC.Tests.csproj
+│   └── IdScanHarness/                          # OCR/ID-scan browser harness (node scripts, baseline)
 │
-├── wwwroot/                             # Static Files & Assets
-│   ├── css/
-│   │   └── site.css                     # Custom styling, emerald theme variables
-│   ├── js/
-│   │   └── site.js                      # Client-side validation & interactive helpers
-│   ├── lib/                             # Third-party client libraries (Bootstrap 5 RTL, FontAwesome)
-│   └── uploads/                         # Private folder for ID documents and item photos
+├── wwwroot/
+│   ├── css/site.css
+│   ├── images/demo/<101-120>/angle-1..6.jpg    # Seeded demo listing images
+│   ├── images/                                 # Static/UI images
+│   ├── uploads/                                # Runtime upload target (ID/receipt/profile images; writable)
+│   └── favicon.ico
 │
-├── appsettings.json                     # Database connection strings & configuration
-├── Program.cs                           # App entry point, DI container, Identity configuration
-└── Salefny.csproj                       # Project file and NuGet package references
+├── docs/
+│   └── IMPLEMENTATION.md
+├── Properties/launchSettings.json              # Local profile: http://localhost:5013
+├── Program.cs                                  # Startup: DI, Identity, EF/SQL Server, SMS/email, pipeline
+├── appsettings.json                            # ConnectionStrings, Email, SmsGateway (no secrets committed)
+├── appsettings.Development.json
+├── SalefnyMVC.csproj                           # .NET 10 (net10.0), ASP.NET Core MVC + EF Core + Identity
+├── SalefnyMVC.slnx
+├── README.md
+└── .gitignore
 ```
 
 # Salefny
