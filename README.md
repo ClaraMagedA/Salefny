@@ -1,5 +1,5 @@
 # Salefny (سلفني)
-[Live URL:](http://salefny.runasp.net) 
+[Live Demo](http://salefny.runasp.net) 
 ### Need It? Use It. Return It.
 
 Salefny is an online platform built on the Sharing Economy model, similar to Airbnb, but focused on tools, equipment, and personal or professional assets instead of real estate. It provides a secure framework for peer-to-peer asset sharing, allowing owners to benefit from unused items while giving renters budget-friendly access to what they need.
